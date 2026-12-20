@@ -1,0 +1,36 @@
+name: razed
+description: "Razed — минималистичный кроссплатформенный браузер для Windows и Android."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Движок страниц: системный WebView на Android и Microsoft Edge WebView2 на Windows
+  flutter_inappwebview: ^6.1.5
+  # Хранение настроек, закладок и истории на устройстве
+  shared_preferences: ^2.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+
+# Иконка приложения для Android и Windows (генерируется скриптом tool/setup.dart)
+flutter_launcher_icons:
+  image_path: "assets/icon.png"
+  android: true
+  ios: false
+  adaptive_icon_background: "#F0653F"
+  adaptive_icon_foreground: "assets/icon_foreground.png"
+  windows:
+    generate: true
+    image_path: "assets/icon.png"
+    icon_size: 256

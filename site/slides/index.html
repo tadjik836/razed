@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Razed — презентация проекта</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <link rel="stylesheet" href="/assets/slides.css">
+  <script src="/assets/themes.js"></script>
+</head>
+<body class="deck-body">
+  <div class="deck" data-deck>
+    <div class="stage" data-stage>
+
+      <!-- 1. Титул -->
+      <section class="slide s-title">
+        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="28"/><path d="M34 73 V50 A20 20 0 0 1 54 30 H62"/><circle cx="70" cy="73" r="8"/></svg>
+        <h1>Razed</h1>
+        <p class="sub">Минималистичный кроссплатформенный браузер<br>для Windows и Android</p>
+        <div class="byline">
+          <span>Автор: <b>Имя Фамилия</b>, группа <b>___</b></span>
+          <span>Руководитель: <b>___</b></span>
+          <span>2026</span>
+        </div>
+      </section>
+
+      <!-- 2. Проблема и цель -->
+      <section class="slide s-split">
+        <div>
+          <p class="kicker">Актуальность</p>
+          <h2>Браузеры стали тяжёлыми</h2>
+          <ul class="clean">
+            <li>Ленты новостей и рекомендации на стартовой странице</li>
+            <li>Встроенные магазины, ассистенты, кошельки, игры</li>
+            <li>Десятки кнопок, которыми почти никто не пользуется</li>
+          </ul>
+        </div>
+        <div class="goal">
+          <p class="kicker">Цель проекта</p>
+          <p class="goal-text">Создать браузер, в котором есть только нужное для работы в интернете, и который работает и на компьютере, и на телефоне — из <em>одного</em> исходного кода.</p>
+        </div>
+      </section>
+
+      <!-- 3. Задачи -->
+      <section class="slide">
+        <p class="kicker">Задачи</p>
+        <h2>Что нужно было сделать</h2>
+        <ol class="tasks">
+          <li><b>Изучить</b>, как устроены современные браузеры</li>
+          <li><b>Выбрать</b> технологию для Windows и Android сразу</li>
+          <li><b>Спроектировать</b> интерфейс под мышь и под палец</li>
+          <li><b>Реализовать</b> вкладки, навигацию, закладки, историю и темы</li>
+          <li><b>Проверить</b> автотестами и <b>собрать</b> APK и EXE</li>
+        </ol>
+      </section>
+
+      <!-- 4. Как устроен браузер -->
+      <section class="slide">
+        <p class="kicker">Теория</p>
+        <h2>Браузер = движок + оболочка</h2>
+        <div class="engine-grid">
+          <div class="eg-card">
+            <b>Движок</b>
+            <p>Загружает HTML, CSS и JavaScript и рисует страницу. Написание движка — десятки миллионов строк кода.</p>
+            <small>Blink (Chromium) · Gecko · WebKit</small>
+          </div>
+          <div class="eg-plus">+</div>
+          <div class="eg-card accent">
+            <b>Оболочка</b>
+            <p>Всё, что видит пользователь: вкладки, адресная строка, закладки, настройки, оформление.</p>
+            <small>это и есть Razed</small>
+          </div>
+        </div>
+        <p class="footnote">Chrome, Edge, Opera, Яндекс Браузер и Vivaldi используют один и тот же движок Chromium и отличаются именно оболочкой.</p>
+      </section>
+
+      <!-- 5. Выбор технологий -->
+      <section class="slide">
+        <p class="kicker">Выбор технологий</p>
+        <h2>Почему Flutter</h2>
+        <table class="compare">
+          <thead><tr><th></th><th>Flutter</th><th>Electron</th><th>Kotlin + C#</th></tr></thead>
+          <tbody>
+            <tr><td>Windows</td><td class="y">да</td><td class="y">да</td><td class="y">да</td></tr>
+            <tr><td>Android</td><td class="y">да</td><td class="n">нет</td><td class="y">да</td></tr>
+            <tr><td>Один код на обе платформы</td><td class="y">да</td><td class="n">—</td><td class="n">два проекта</td></tr>
+            <tr><td>Движок страниц</td><td>системный</td><td>свой Chromium</td><td>системный</td></tr>
+            <tr><td>Размер программы</td><td class="y">небольшой</td><td class="n">≈ 150 МБ+</td><td class="y">небольшой</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 6. Архитектура -->
+      <section class="slide">
+        <p class="kicker">Архитектура</p>
+        <h2>Один код — два приложения</h2>
+        <div class="arch slide-arch">
+          <div class="arch-layer arch-ui"><b>Интерфейс Razed — Dart / Flutter</b><span>вкладки · адресная строка · меню · темы · закладки · история</span></div>
+          <div class="arch-layer arch-bridge"><b>flutter_inappwebview</b><span>единый API: загрузить страницу, назад, вперёд, обновить, прогресс, заголовок</span></div>
+          <div class="arch-split">
+            <div class="arch-layer arch-engine"><b>Android WebView</b><small>→ razed.apk</small></div>
+            <div class="arch-layer arch-engine"><b>Edge WebView2</b><small>→ razed.exe</small></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Возможности -->
+      <section class="slide s-features">
+        <p class="kicker">Возможности</p>
+        <h2>Что умеет Razed</h2>
+        <div class="feat-grid">
+          <div><b>Вкладки</b><span>полоса сверху на ПК, шторка на телефоне</span></div>
+          <div><b>Умная адресная строка</b><span>сайт или поисковый запрос — определяет сама</span></div>
+          <div><b>4 поисковика</b><span>Google, Яндекс, DuckDuckGo, Bing</span></div>
+          <div><b>Закладки</b><span>плитками на стартовой странице</span></div>
+          <div><b>История</b><span>500 последних сайтов с датой и временем</span></div>
+          <div><b>6 тем</b><span>меняются мгновенно, запоминаются</span></div>
+          <div><b>Горячие клавиши</b><span>Ctrl+T, Ctrl+W, Ctrl+L, F5, Alt+←</span></div>
+          <div><b>Кнопка «Назад»</b><span>на Android работает как в Chrome</span></div>
+        </div>
+      </section>
+
+      <!-- 8. Темы -->
+      <section class="slide">
+        <p class="kicker">Оформление</p>
+        <h2>Шесть тем — <span data-theme-name></span></h2>
+        <p class="lead-s">Тема — это 7 цветов. Интерфейс берёт цвета только из темы, поэтому смена перекрашивает всё сразу. Нажмите на тему — презентация перекрасится.</p>
+        <div class="theme-list big" data-theme-list></div>
+      </section>
+
+      <!-- 9. Интерфейс под платформу -->
+      <section class="slide">
+        <p class="kicker">Интерфейс</p>
+        <h2>Под мышь и под палец</h2>
+        <div class="platforms">
+          <figure>
+            <div class="mini-desk">
+              <div class="md-tabs"><i class="on"></i><i></i><i></i><em>+</em></div>
+              <div class="md-bar"><span></span><span></span><b></b><span></span></div>
+              <div class="md-body"><div class="mk"></div><div class="ln"></div></div>
+            </div>
+            <figcaption><b>Windows</b> — вкладки сверху, кнопки навигации слева от адреса, горячие клавиши</figcaption>
+          </figure>
+          <figure>
+            <div class="mini-phone">
+              <div class="mp-bar"><b></b></div>
+              <div class="md-body"><div class="mk"></div><div class="ln"></div></div>
+              <div class="mp-bottom"><span></span><span></span><span class="sq">3</span><span></span></div>
+            </div>
+            <figcaption><b>Android</b> — адрес сверху, кнопки внизу под большим пальцем</figcaption>
+          </figure>
+        </div>
+        <p class="footnote">Раскладка переключается автоматически по ширине окна: от 720 пикселей — «компьютерная».</p>
+      </section>
+
+      <!-- 10. Код -->
+      <section class="slide s-code">
+        <div>
+          <p class="kicker">Пример кода</p>
+          <h2>Сайт или поиск?</h2>
+          <p class="lead-s">Функция смотрит на ввод: если похоже на адрес — добавляет https://, если это обычный текст — отправляет в выбранный поисковик.</p>
+          <ul class="clean small">
+            <li><code>github.com</code> → https://github.com</li>
+            <li><code>президент.рф</code> → https://президент.рф</li>
+            <li><code>как сделать браузер</code> → поиск</li>
+          </ul>
+        </div>
+<pre class="code-block"><span class="c">// lib/url_utils.dart</span>
+<span class="k">String</span> resolveInput(<span class="k">String</span> input, <span class="k">SearchEngine</span> engine) {
+  <span class="k">final</span> text = input.trim();
+  <span class="k">if</span> (text.isEmpty) <span class="k">return</span> <span class="s">''</span>;
+  <span class="k">if</span> (_scheme.hasMatch(text)) <span class="k">return</span> text;
+  <span class="k">if</span> (!text.contains(<span class="s">' '</span>)) {
+    <span class="k">if</span> (_localhost.hasMatch(text))
+      <span class="k">return</span> <span class="s">'http://$text'</span>;
+    <span class="k">if</span> (_host.hasMatch(text))
+      <span class="k">return</span> <span class="s">'https://$text'</span>;
+  }
+  <span class="k">return</span> engine.searchUrl(text);
+}</pre>
+      </section>
+
+      <!-- 11. Тестирование и сборка -->
+      <section class="slide">
+        <p class="kicker">Проверка и сборка</p>
+        <h2>Как проверяли и собирали</h2>
+        <div class="checks">
+          <div><b>6</b><span>автотестов: разбор адресной строки, вкладки, смена темы</span></div>
+          <div><b>0</b><span>ошибок статического анализатора <code>flutter analyze</code></span></div>
+          <div><b>2</b><span>команды сборки: <code>flutter build apk</code> и <code>flutter build windows</code></span></div>
+        </div>
+        <p class="footnote">Сценарий GitHub Actions собирает APK и EXE в облаке после каждого изменения кода.</p>
+      </section>
+
+      <!-- 12. Итоги -->
+      <section class="slide s-split">
+        <div>
+          <p class="kicker">Итоги</p>
+          <h2>Что получилось</h2>
+          <ul class="clean">
+            <li>Рабочий браузер для Windows и Android</li>
+            <li>Один код на Dart для обеих платформ</li>
+            <li>Вкладки, закладки, история, 6 тем</li>
+            <li>Автотесты и автоматическая сборка</li>
+          </ul>
+        </div>
+        <div>
+          <p class="kicker">Развитие</p>
+          <h2 class="dim">Что дальше</h2>
+          <ul class="clean dim">
+            <li>Блокировка рекламы и трекеров</li>
+            <li>Режим инкогнито</li>
+            <li>Загрузка файлов</li>
+            <li>Синхронизация закладок между устройствами</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 13. Финал -->
+      <section class="slide s-title">
+        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="28"/><path d="M34 73 V50 A20 20 0 0 1 54 30 H62"/><circle cx="70" cy="73" r="8"/></svg>
+        <h1>Спасибо!</h1>
+        <p class="sub">Готов ответить на вопросы</p>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="deck-ui">
+    <a href="/" class="deck-home">← На сайт</a>
+    <div class="deck-progress"><i data-progress-bar></i></div>
+    <span class="deck-count" data-count></span>
+    <span class="deck-help">← → листать · F — полный экран · T — тема</span>
+  </div>
+
+  <script src="/assets/slides.js"></script>
+</body>
+</html>
