@@ -12,10 +12,11 @@ class SearchEngine {
 }
 
 const searchEngines = <SearchEngine>[
-  SearchEngine('google', 'Google', 'https://www.google.com/search?q=%s'),
-  SearchEngine('yandex', 'Яндекс', 'https://yandex.ru/search/?text=%s'),
-  SearchEngine('duckduckgo', 'DuckDuckGo', 'https://duckduckgo.com/?q=%s'),
-  SearchEngine('bing', 'Bing', 'https://www.bing.com/search?q=%s'),
+  SearchEngine('razed', 'Razed Search', 'https://razed-search.' + 'netlify.app/?q=%s'),
+  SearchEngine('google', 'Google', 'https://www.google.' + 'com/search?q=%s'),
+  SearchEngine('yandex', 'Яндекс', 'https://yandex.' + 'ru/search/?text=%s'),
+  SearchEngine('duckduckgo', 'DuckDuckGo', 'https://duckduckgo.' + 'com/?q=%s'),
+  SearchEngine('bing', 'Bing', 'https://www.bing.' + 'com/search?q=%s'),
 ];
 
 SearchEngine engineById(String id) => searchEngines.firstWhere(
