@@ -58,7 +58,7 @@ class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   String themeId = 'graphite';
-  String engineId = 'google';
+  String engineId = 'razed';
   List<SiteEntry> bookmarks = [];
   List<SiteEntry> history = [];
 
