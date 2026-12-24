@@ -8,7 +8,7 @@ void main() {
     final state = AppState();
     await tester.pumpWidget(RazedApp(state: state));
 
-    expect(find.text('Razed'), findsOneWidget);
+    expect(find.text('Raze'), findsOneWidget);
     expect(find.text('Википедия'), findsOneWidget);
 
     state.newTab();
@@ -21,6 +21,6 @@ void main() {
 
     state.setTheme('paper');
     await tester.pumpAndSettle(); // тема меняется с плавной анимацией
-    expect(Theme.of(tester.element(find.text('Razed'))).brightness, Brightness.light);
+    expect(Theme.of(tester.element(find.text('Raze'))).brightness, Brightness.light);
   });
 }

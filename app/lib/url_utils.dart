@@ -12,7 +12,7 @@ class SearchEngine {
 }
 
 const searchEngines = <SearchEngine>[
-  SearchEngine('razed', 'Razed Search', 'https://razed-search.' + 'netlify.app/?q=%s'),
+  SearchEngine('razed', 'Raze Search', 'https://razed-search.' + 'netlify.app/?q=%s'),
   SearchEngine('google', 'Google', 'https://www.google.' + 'com/search?q=%s'),
   SearchEngine('yandex', 'Яндекс', 'https://yandex.' + 'ru/search/?text=%s'),
   SearchEngine('duckduckgo', 'DuckDuckGo', 'https://duckduckgo.' + 'com/?q=%s'),

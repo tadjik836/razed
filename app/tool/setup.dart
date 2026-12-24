@@ -58,15 +58,15 @@ void _patchAndroidManifest() {
           '    <application',
     );
   }
-  xml = xml.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Razed"');
+  xml = xml.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="Raze"');
   if (!xml.contains('usesCleartextTraffic')) {
     xml = xml.replaceFirst(
-      'android:label="Razed"',
-      'android:label="Razed"\n        android:usesCleartextTraffic="true"',
+      'android:label="Raze"',
+      'android:label="Raze"\n        android:usesCleartextTraffic="true"',
     );
   }
   file.writeAsStringSync(xml);
-  stdout.writeln('✓ Android: разрешён интернет, имя приложения — Razed');
+  stdout.writeln('✓ Android: разрешён интернет, имя приложения — Raze');
 }
 
 void _patchWindowsTitle() {
@@ -75,9 +75,9 @@ void _patchWindowsTitle() {
     stderr.writeln('! Не найден $file');
     return;
   }
-  final src = file.readAsStringSync().replaceAll('L"razed"', 'L"Razed"');
+  final src = file.readAsStringSync().replaceAll('L"razed"', 'L"Raze"');
   file.writeAsStringSync(src);
-  stdout.writeln('✓ Windows: заголовок окна — Razed');
+  stdout.writeln('✓ Windows: заголовок окна — Raze');
 }
 
 Future<bool> _run(String cmd, List<String> args, {bool required = true}) async {

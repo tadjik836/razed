@@ -5,7 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../app_state.dart';
 import 'common.dart';
 
-/// Содержимое вкладки: стартовая страница Razed или веб-страница.
+/// Содержимое вкладки: стартовая страница Raze или веб-страница.
 class TabView extends StatelessWidget {
   const TabView({super.key, required this.tab});
 
@@ -38,7 +38,10 @@ class _WebPage extends StatelessWidget {
       initialUrlRequest: URLRequest(url: WebUri(tab.url!)),
       initialSettings: InAppWebViewSettings(
         isInspectable: kDebugMode,
-        javaScriptEnabled: true,
+        javaScriptEnabled: app.javascriptEnabled,
+        javaScriptCanOpenWindowsAutomatically: !app.blockPopups,
+        thirdPartyCookiesEnabled: !app.blockThirdPartyCookies,
+        cacheEnabled: true,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         supportZoom: true,
@@ -49,18 +52,18 @@ class _WebPage extends StatelessWidget {
       onWebViewCreated: (controller) => tab.controller = controller,
       shouldOverrideUrlLoading: (controller, action) async {
         final scheme = action.request.url?.scheme.toLowerCase() ?? 'https';
-        // intent://, market:// и т.п. — не страницы, их не открываем
         if (!_allowedSchemes.contains(scheme)) return NavigationActionPolicy.CANCEL;
         return NavigationActionPolicy.ALLOW;
       },
       onLoadStart: (controller, url) {
         if (url != null) tab.url = url.toString();
         tab.progress = 0.05;
-        app.tabChanged();
+        app.tabChanged(progress: 0.05);
       },
       onProgressChanged: (controller, progress) {
-        tab.progress = progress / 100;
-        app.tabChanged();
+        final p = progress / 100;
+        tab.progress = p;
+        app.tabChanged(progress: p);
       },
       onTitleChanged: (controller, title) {
         tab.title = title ?? '';
@@ -75,19 +78,72 @@ class _WebPage extends StatelessWidget {
         tab.progress = 1;
         await _syncNavigation(controller);
         if (url != null) app.addHistory(tab.label, url.toString());
-        app.tabChanged();
+        app.tabChanged(progress: 1);
       },
       onReceivedError: (controller, request, error) {
         if (request.isForMainFrame ?? false) {
           tab.progress = 1;
-          app.tabChanged();
+          app.tabChanged(progress: 1);
         }
       },
     );
   }
 }
 
-/// Стартовая страница: логотип, строка поиска и быстрые ссылки.
+Future<void> showAddBookmarkDialog(BuildContext context) async {
+  final app = AppScope.read(context);
+  final p = app.palette;
+  final titleCtrl = TextEditingController();
+  final urlCtrl = TextEditingController();
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: p.surface,
+      title: Text('Новая закладка', style: TextStyle(color: p.text)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: titleCtrl,
+            style: TextStyle(color: p.text),
+            decoration: InputDecoration(
+              labelText: 'Название',
+              labelStyle: TextStyle(color: p.muted),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: urlCtrl,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            style: TextStyle(color: p.text),
+            decoration: InputDecoration(
+              labelText: 'Адрес сайта (например, github.com)',
+              labelStyle: TextStyle(color: p.muted),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена')),
+        FilledButton(
+          onPressed: () {
+            if (urlCtrl.text.trim().isNotEmpty) {
+              app.addBookmark(titleCtrl.text, urlCtrl.text);
+              Navigator.pop(ctx);
+            }
+          },
+          child: const Text('Добавить'),
+        ),
+      ],
+    ),
+  );
+  titleCtrl.dispose();
+  urlCtrl.dispose();
+}
+
+/// Стартовая страница: логотип Raze, строка поиска и редактируемые закладки.
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -97,15 +153,6 @@ class HomeView extends StatefulWidget {
 
 class _HomeViewState extends State<HomeView> {
   final _search = TextEditingController();
-
-  static const _defaults = [
-    ('Википедия', 'https://ru.wikipedia.org'),
-    ('YouTube', 'https://www.youtube.com'),
-    ('GitHub', 'https://github.com'),
-    ('Яндекс', 'https://ya.ru'),
-    ('Хабр', 'https://habr.com'),
-    ('Переводчик', 'https://translate.google.com'),
-  ];
 
   @override
   void dispose() {
@@ -117,9 +164,6 @@ class _HomeViewState extends State<HomeView> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = app.palette;
-    final tiles = app.bookmarks.isNotEmpty
-        ? app.bookmarks.take(8).map((b) => (b.title, b.url)).toList()
-        : _defaults;
 
     return ColoredBox(
       color: p.background,
@@ -127,14 +171,14 @@ class _HomeViewState extends State<HomeView> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 580),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                RazedMark(size: 60, palette: p),
-                const SizedBox(height: 18),
+                RazedMark(size: 64, palette: p),
+                const SizedBox(height: 16),
                 Text(
-                  'Razed',
+                  'Raze',
                   style: TextStyle(
                     color: p.text,
                     fontSize: 42,
@@ -145,10 +189,10 @@ class _HomeViewState extends State<HomeView> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Ничего лишнего. Только интернет.',
+                  'Chromium · свои темы · ничего лишнего.',
                   style: TextStyle(color: p.muted, fontSize: 14),
                 ),
-                const SizedBox(height: 30),
+                const SizedBox(height: 28),
                 TextField(
                   controller: _search,
                   textInputAction: TextInputAction.search,
@@ -156,7 +200,7 @@ class _HomeViewState extends State<HomeView> {
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: p.surface,
-                    hintText: 'Что ищем?',
+                    hintText: 'Поиск в ${app.engine.name} или адрес',
                     hintStyle: TextStyle(color: p.muted),
                     prefixIcon: Icon(Icons.search_rounded, color: p.muted),
                     contentPadding: const EdgeInsets.symmetric(vertical: 18),
@@ -175,14 +219,20 @@ class _HomeViewState extends State<HomeView> {
                   ),
                   onSubmitted: app.open,
                 ),
-                const SizedBox(height: 34),
+                const SizedBox(height: 30),
                 Wrap(
-                  spacing: 18,
-                  runSpacing: 20,
+                  spacing: 14,
+                  runSpacing: 16,
                   alignment: WrapAlignment.center,
                   children: [
-                    for (final (title, url) in tiles)
-                      _Shortcut(title: title, url: url, onTap: () => app.open(url)),
+                    for (final b in app.bookmarks)
+                      _Shortcut(
+                        title: b.title,
+                        url: b.url,
+                        onTap: () => app.open(b.url),
+                        onRemove: () => app.removeBookmark(b),
+                      ),
+                    _AddShortcut(onTap: () => showAddBookmarkDialog(context)),
                   ],
                 ),
               ],
@@ -195,10 +245,83 @@ class _HomeViewState extends State<HomeView> {
 }
 
 class _Shortcut extends StatelessWidget {
-  const _Shortcut({required this.title, required this.url, required this.onTap});
+  const _Shortcut({
+    required this.title,
+    required this.url,
+    required this.onTap,
+    required this.onRemove,
+  });
 
   final String title;
   final String url;
+  final VoidCallback onTap;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).palette;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        InkWell(
+          onTap: onTap,
+          onLongPress: onRemove,
+          borderRadius: BorderRadius.circular(16),
+          child: SizedBox(
+            width: 78,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.muted.withValues(alpha: 0.12)),
+                    ),
+                    child: SiteBadge(url: url, size: 26),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: p.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 2,
+          top: 0,
+          child: InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(99),
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: p.surfaceHigh,
+                shape: BoxShape.circle,
+                border: Border.all(color: p.muted.withValues(alpha: 0.25)),
+              ),
+              child: Icon(Icons.close_rounded, size: 12, color: p.muted),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddShortcut extends StatelessWidget {
+  const _AddShortcut({required this.onTap});
+
   final VoidCallback onTap;
 
   @override
@@ -208,7 +331,7 @@ class _Shortcut extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: SizedBox(
-        width: 76,
+        width: 78,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Column(
@@ -220,13 +343,13 @@ class _Shortcut extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: p.surface,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.muted.withValues(alpha: 0.12)),
+                  border: Border.all(color: p.muted.withValues(alpha: 0.28)),
                 ),
-                child: SiteBadge(url: url, size: 26),
+                child: Icon(Icons.add_rounded, color: p.muted, size: 24),
               ),
               const SizedBox(height: 8),
               Text(
-                title,
+                'Добавить',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: p.muted, fontSize: 12),

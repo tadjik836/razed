@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
@@ -29,7 +30,16 @@ class SiteEntry {
       );
 }
 
-/// Одна вкладка. Если [url] равен null — показывается стартовая страница Razed.
+final defaultBookmarks = <SiteEntry>[
+  SiteEntry(title: 'Википедия', url: 'https://ru.wikipedia.org'),
+  SiteEntry(title: 'YouTube', url: 'https://www.youtube.com'),
+  SiteEntry(title: 'GitHub', url: 'https://github.com'),
+  SiteEntry(title: 'Яндекс', url: 'https://ya.ru'),
+  SiteEntry(title: 'Хабр', url: 'https://habr.com'),
+  SiteEntry(title: 'Переводчик', url: 'https://translate.google.com'),
+];
+
+/// Одна вкладка. Если [url] равен null — показывается стартовая страница Raze.
 class BrowserTab {
   BrowserTab({this.url}) : id = _nextId++;
 
@@ -53,13 +63,28 @@ class BrowserTab {
   }
 }
 
-/// Всё состояние браузера: вкладки, тема, поисковик, закладки и история.
+/// Всё состояние браузера Raze: вкладки, свои темы, поисковик, закладки,
+/// история и расширенные настройки в стиле Chrome.
 class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
+  Timer? _historySaveTimer;
+  double _lastReportedProgress = 1;
 
   String themeId = 'graphite';
-  String engineId = 'razed';
-  List<SiteEntry> bookmarks = [];
+  String engineId = 'google';
+  String customSearchUrl = 'https://search.brave.com/search?q=%s';
+
+  bool showBookmarksBar = true;
+  bool javascriptEnabled = true;
+  bool blockPopups = true;
+  bool doNotTrack = true;
+  bool blockTrackers = true;
+  bool blockThirdPartyCookies = true;
+  bool memorySaver = true;
+  bool preloadPages = false;
+
+  List<RazedPalette> customThemes = [];
+  List<SiteEntry> bookmarks = List<SiteEntry>.of(defaultBookmarks);
   List<SiteEntry> history = [];
 
   final List<BrowserTab> tabs = [BrowserTab()];
@@ -68,8 +93,16 @@ class AppState extends ChangeNotifier {
   /// Фокус адресной строки (Ctrl+L на Windows).
   final FocusNode addressFocus = FocusNode(debugLabel: 'address');
 
-  RazedPalette get palette => paletteById(themeId);
-  SearchEngine get engine => engineById(engineId);
+  List<RazedPalette> get allPalettes => [...razedPalettes, ...customThemes];
+  RazedPalette get palette => paletteById(themeId, allPalettes);
+
+  SearchEngine get engine {
+    if (engineId == 'custom' && customSearchUrl.contains('%s')) {
+      return SearchEngine('custom', 'Свой поиск', customSearchUrl);
+    }
+    return engineById(engineId);
+  }
+
   BrowserTab get tab => tabs[current];
 
   Future<void> load() async {
@@ -80,8 +113,37 @@ class AppState extends ChangeNotifier {
     }
     themeId = _prefs!.getString('theme') ?? themeId;
     engineId = _prefs!.getString('engine') ?? engineId;
-    bookmarks = _readList('bookmarks');
+    customSearchUrl = _prefs!.getString('customSearchUrl') ?? customSearchUrl;
+    showBookmarksBar = _prefs!.getBool('showBookmarksBar') ?? showBookmarksBar;
+    javascriptEnabled = _prefs!.getBool('javascriptEnabled') ?? javascriptEnabled;
+    blockPopups = _prefs!.getBool('blockPopups') ?? blockPopups;
+    doNotTrack = _prefs!.getBool('doNotTrack') ?? doNotTrack;
+    blockTrackers = _prefs!.getBool('blockTrackers') ?? blockTrackers;
+    blockThirdPartyCookies = _prefs!.getBool('blockThirdPartyCookies') ?? blockThirdPartyCookies;
+    memorySaver = _prefs!.getBool('memorySaver') ?? memorySaver;
+    preloadPages = _prefs!.getBool('preloadPages') ?? preloadPages;
+
+    customThemes = _readThemes('custom_themes');
+    if (_prefs!.containsKey('bookmarks')) {
+      bookmarks = _readList('bookmarks');
+    }
     history = _readList('history');
+  }
+
+  List<RazedPalette> _readThemes(String key) {
+    final raw = _prefs?.getString(key);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => RazedPalette.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _writeThemes() {
+    _prefs?.setString('custom_themes', jsonEncode(customThemes.map((t) => t.toJson()).toList()));
   }
 
   List<SiteEntry> _readList(String key) {
@@ -100,7 +162,21 @@ class AppState extends ChangeNotifier {
     _prefs?.setString(key, jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 
-  // ───────── Настройки ─────────
+  void _scheduleHistorySave() {
+    _historySaveTimer?.cancel();
+    _historySaveTimer = Timer(const Duration(milliseconds: 500), () {
+      _writeList('history', history);
+    });
+  }
+
+  @override
+  void dispose() {
+    _historySaveTimer?.cancel();
+    addressFocus.dispose();
+    super.dispose();
+  }
+
+  // ───────── Настройки и темы ─────────
 
   void setTheme(String id) {
     themeId = id;
@@ -108,9 +184,86 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void saveCustomTheme(RazedPalette p) {
+    final idx = customThemes.indexWhere((t) => t.id == p.id);
+    if (idx >= 0) {
+      customThemes[idx] = p;
+    } else {
+      customThemes.add(p);
+    }
+    _writeThemes();
+    themeId = p.id;
+    _prefs?.setString('theme', p.id);
+    notifyListeners();
+  }
+
+  void deleteCustomTheme(String id) {
+    customThemes.removeWhere((t) => t.id == id);
+    _writeThemes();
+    if (themeId == id) {
+      themeId = 'graphite';
+      _prefs?.setString('theme', themeId);
+    }
+    notifyListeners();
+  }
+
+  RazedPalette importChromeTheme(String rawJson) {
+    final p = parseChromeThemeJson(rawJson);
+    saveCustomTheme(p);
+    return p;
+  }
+
   void setEngine(String id) {
     engineId = id;
     _prefs?.setString('engine', id);
+    notifyListeners();
+  }
+
+  void setCustomSearchUrl(String value) {
+    customSearchUrl = value.trim();
+    _prefs?.setString('customSearchUrl', customSearchUrl);
+    notifyListeners();
+  }
+
+  void updateBool(String key, bool value) {
+    switch (key) {
+      case 'showBookmarksBar':
+        showBookmarksBar = value;
+      case 'javascriptEnabled':
+        javascriptEnabled = value;
+      case 'blockPopups':
+        blockPopups = value;
+      case 'doNotTrack':
+        doNotTrack = value;
+      case 'blockTrackers':
+        blockTrackers = value;
+      case 'blockThirdPartyCookies':
+        blockThirdPartyCookies = value;
+      case 'memorySaver':
+        memorySaver = value;
+      case 'preloadPages':
+        preloadPages = value;
+      default:
+        return;
+    }
+    _prefs?.setBool(key, value);
+    notifyListeners();
+  }
+
+  void resetSettings() {
+    engineId = 'google';
+    customSearchUrl = 'https://search.brave.com/search?q=%s';
+    showBookmarksBar = true;
+    javascriptEnabled = true;
+    blockPopups = true;
+    doNotTrack = true;
+    blockTrackers = true;
+    blockThirdPartyCookies = true;
+    memorySaver = true;
+    preloadPages = false;
+    bookmarks = List<SiteEntry>.of(defaultBookmarks);
+    _writeList('bookmarks', bookmarks);
+    _prefs?.setString('engine', engineId);
     notifyListeners();
   }
 
@@ -123,7 +276,7 @@ class AppState extends ChangeNotifier {
   }
 
   void selectTab(int index) {
-    if (index < 0 || index >= tabs.length) return;
+    if (index < 0 || index >= tabs.length || index == current) return;
     current = index;
     notifyListeners();
   }
@@ -143,8 +296,14 @@ class AppState extends ChangeNotifier {
 
   void closeCurrentTab() => closeTab(current);
 
-  /// Вызывается из WebView, когда у вкладки поменялся заголовок, адрес или прогресс.
-  void tabChanged() => notifyListeners();
+  /// Вызывается из WebView, с квантованием прогресса для снижения лишних перерисовок.
+  void tabChanged({double? progress}) {
+    if (progress != null && (progress - _lastReportedProgress).abs() < 0.03 && progress < 1) {
+      return;
+    }
+    if (progress != null) _lastReportedProgress = progress;
+    notifyListeners();
+  }
 
   // ───────── Навигация ─────────
 
@@ -162,8 +321,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Назад по истории вкладки; с первой страницы — на стартовую.
-  /// Возвращает false, если идти назад уже некуда.
   Future<bool> goBack() async {
     final t = tab;
     if (t.isHome) return false;
@@ -210,6 +367,16 @@ class AppState extends ChangeNotifier {
   bool isBookmarked(String? url) =>
       url != null && bookmarks.any((b) => b.url == url);
 
+  void addBookmark(String title, String rawUrl) {
+    final url = resolveInput(rawUrl, engine);
+    if (url.isEmpty) return;
+    final label = title.trim().isEmpty ? displayHost(url) : title.trim();
+    bookmarks.removeWhere((b) => b.url == url);
+    bookmarks.insert(0, SiteEntry(title: label, url: url));
+    _writeList('bookmarks', bookmarks);
+    notifyListeners();
+  }
+
   void toggleBookmark(BrowserTab t) {
     final url = t.url;
     if (url == null) return;
@@ -228,6 +395,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void resetBookmarks() {
+    bookmarks = List<SiteEntry>.of(defaultBookmarks);
+    _writeList('bookmarks', bookmarks);
+    notifyListeners();
+  }
+
   void addHistory(String title, String url) {
     if (!url.startsWith('http')) return;
     if (history.isNotEmpty && history.first.url == url) {
@@ -236,12 +409,12 @@ class AppState extends ChangeNotifier {
       history.insert(0, SiteEntry(title: title, url: url));
       if (history.length > 500) history.removeRange(500, history.length);
     }
-    _writeList('history', history);
+    _scheduleHistorySave();
   }
 
   void removeHistory(SiteEntry entry) {
     history.remove(entry);
-    _writeList('history', history);
+    _scheduleHistorySave();
     notifyListeners();
   }
 

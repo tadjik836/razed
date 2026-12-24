@@ -67,7 +67,7 @@ class TabCounterButton extends StatelessWidget {
   }
 }
 
-/// Логотип Razed — строчная «r» с точкой. Рисуется кодом, без картинок.
+/// Логотип Raze — маска с острыми глазами и зубчатой ухмылкой (по эскизу пользователя).
 class RazedMark extends StatelessWidget {
   const RazedMark({super.key, this.size = 48, required this.palette});
 
@@ -76,9 +76,11 @@ class RazedMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _MarkPainter(palette.accent, palette.onAccent),
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: Size.square(size),
+        painter: _MarkPainter(palette.accent, palette.onAccent),
+      ),
     );
   }
 }
@@ -93,22 +95,81 @@ class _MarkPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100, size.height / 100);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(28)),
+      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(26)),
       Paint()..color = bg,
     );
-    final stroke = Paint()
+    final fill = Paint()
       ..color = fg
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 14
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(34, 73)
-      ..lineTo(34, 50)
-      ..arcToPoint(const Offset(54, 30), radius: const Radius.circular(20))
-      ..lineTo(62, 30);
-    canvas.drawPath(path, stroke);
-    canvas.drawCircle(const Offset(70, 73), 8, Paint()..color = fg);
+      ..style = PaintingStyle.fill;
+
+    final leftEye = Path()
+      ..moveTo(18, 23)
+      ..lineTo(25, 27)
+      ..lineTo(27, 25)
+      ..lineTo(33, 32)
+      ..lineTo(36, 30)
+      ..lineTo(41, 39)
+      ..lineTo(45, 47)
+      ..lineTo(38, 45)
+      ..lineTo(35, 47)
+      ..lineTo(29, 40)
+      ..lineTo(26, 42)
+      ..lineTo(22, 33)
+      ..close();
+
+    final rightEye = Path()
+      ..moveTo(82, 23)
+      ..lineTo(75, 27)
+      ..lineTo(73, 25)
+      ..lineTo(67, 32)
+      ..lineTo(64, 30)
+      ..lineTo(59, 39)
+      ..lineTo(55, 47)
+      ..lineTo(62, 45)
+      ..lineTo(65, 47)
+      ..lineTo(71, 40)
+      ..lineTo(74, 42)
+      ..lineTo(78, 33)
+      ..close();
+
+    final grin = Path()
+      ..moveTo(12, 41)
+      ..lineTo(19, 48)
+      ..lineTo(22, 40)
+      ..lineTo(26, 53)
+      ..lineTo(31, 46)
+      ..lineTo(34, 55)
+      ..lineTo(40, 50)
+      ..lineTo(43, 58)
+      ..lineTo(48, 54)
+      ..lineTo(50, 59)
+      ..lineTo(52, 54)
+      ..lineTo(57, 58)
+      ..lineTo(60, 50)
+      ..lineTo(66, 55)
+      ..lineTo(69, 46)
+      ..lineTo(74, 53)
+      ..lineTo(78, 40)
+      ..lineTo(81, 48)
+      ..lineTo(88, 41)
+      ..lineTo(82, 62)
+      ..lineTo(76, 60)
+      ..lineTo(73, 74)
+      ..lineTo(67, 68)
+      ..lineTo(61, 81)
+      ..lineTo(55, 72)
+      ..lineTo(50, 78)
+      ..lineTo(45, 72)
+      ..lineTo(39, 81)
+      ..lineTo(33, 68)
+      ..lineTo(27, 74)
+      ..lineTo(24, 60)
+      ..lineTo(18, 62)
+      ..close();
+
+    canvas.drawPath(leftEye, fill);
+    canvas.drawPath(rightEye, fill);
+    canvas.drawPath(grin, fill);
   }
 
   @override

@@ -23,7 +23,7 @@ class RazedApp extends StatelessWidget {
       child: ListenableBuilder(
         listenable: state,
         builder: (context, _) => MaterialApp(
-          title: 'Razed',
+          title: 'Raze',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(state.palette),
           home: const BrowserScreen(),
