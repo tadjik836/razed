@@ -1,8 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'themes.dart';
@@ -28,6 +34,111 @@ class SiteEntry {
         url: json['url'] as String,
         time: DateTime.fromMillisecondsSinceEpoch((json['time'] as int?) ?? 0),
       );
+}
+
+/// Локальный профиль пользователя. Пароль хранится только в виде SHA-256 хеша с солью.
+class UserProfile {
+  const UserProfile({
+    required this.name,
+    required this.email,
+    required this.avatarIndex,
+    required this.salt,
+    required this.passwordHash,
+  });
+
+  final String name;
+  final String email;
+  final int avatarIndex;
+  final String salt;
+  final String passwordHash;
+
+  UserProfile copyWith({String? name, int? avatarIndex}) => UserProfile(
+        name: name ?? this.name,
+        email: email,
+        avatarIndex: avatarIndex ?? this.avatarIndex,
+        salt: salt,
+        passwordHash: passwordHash,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'email': email,
+        'avatarIndex': avatarIndex,
+        'salt': salt,
+        'passwordHash': passwordHash,
+      };
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+        name: (json['name'] as String?) ?? '',
+        email: (json['email'] as String?) ?? '',
+        avatarIndex: (json['avatarIndex'] as int?) ?? 0,
+        salt: (json['salt'] as String?) ?? '',
+        passwordHash: (json['passwordHash'] as String?) ?? '',
+      );
+}
+
+enum DownloadStatus { downloading, completed, failed, canceled }
+
+/// Запись менеджера загрузок.
+class DownloadItem {
+  DownloadItem({
+    required this.id,
+    required this.fileName,
+    required this.url,
+    required this.filePath,
+    this.receivedBytes = 0,
+    this.totalBytes = -1,
+    this.status = DownloadStatus.downloading,
+    this.error,
+    DateTime? time,
+  }) : time = time ?? DateTime.now();
+
+  final String id;
+  final String fileName;
+  final String url;
+  String filePath;
+  int receivedBytes;
+  int totalBytes;
+  DownloadStatus status;
+  String? error;
+  final DateTime time;
+
+  double? get progress =>
+      totalBytes > 0 ? (receivedBytes / totalBytes).clamp(0.0, 1.0) : null;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'fileName': fileName,
+        'url': url,
+        'filePath': filePath,
+        'receivedBytes': receivedBytes,
+        'totalBytes': totalBytes,
+        'status': status.name,
+        'error': error,
+        'time': time.millisecondsSinceEpoch,
+      };
+
+  factory DownloadItem.fromJson(Map<String, dynamic> json) {
+    final rawStatus = json['status'] as String?;
+    var status = DownloadStatus.values.firstWhere(
+      (s) => s.name == rawStatus,
+      orElse: () => DownloadStatus.failed,
+    );
+    if (status == DownloadStatus.downloading) {
+      status = DownloadStatus.failed;
+    }
+    return DownloadItem(
+      id: (json['id'] as String?) ?? '${DateTime.now().millisecondsSinceEpoch}',
+      fileName: (json['fileName'] as String?) ?? 'file',
+      url: (json['url'] as String?) ?? '',
+      filePath: (json['filePath'] as String?) ?? '',
+      receivedBytes: (json['receivedBytes'] as int?) ?? 0,
+      totalBytes: (json['totalBytes'] as int?) ?? -1,
+      status: status,
+      error: json['error'] as String?,
+      time: DateTime.fromMillisecondsSinceEpoch((json['time'] as int?) ?? 0),
+    );
+  }
 }
 
 final defaultBookmarks = <SiteEntry>[
@@ -64,16 +175,17 @@ class BrowserTab {
 }
 
 /// Всё состояние браузера Raze: вкладки, свои темы, поисковик, закладки,
-/// история и расширенные настройки в стиле Chrome.
+/// история, профиль, загрузки и расширенные настройки в стиле Chrome.
 class AppState extends ChangeNotifier {
   SharedPreferences? _prefs;
   Timer? _historySaveTimer;
+  Timer? _downloadUiTimer;
   double _lastReportedProgress = 1;
+  final Map<String, http.Client> _activeDownloadClients = {};
 
   String themeId = 'graphite';
   String engineId = 'razed';
-  String customSearchUrl = 'https://netlify.app';
-
+  String customSearchUrl = 'https://search.brave.com/search?q=%s';
 
   bool showBookmarksBar = true;
   bool javascriptEnabled = true;
@@ -87,6 +199,10 @@ class AppState extends ChangeNotifier {
   List<RazedPalette> customThemes = [];
   List<SiteEntry> bookmarks = List<SiteEntry>.of(defaultBookmarks);
   List<SiteEntry> history = [];
+  List<DownloadItem> downloads = [];
+
+  final List<UserProfile> _accounts = [];
+  String? _currentEmail;
 
   final List<BrowserTab> tabs = [BrowserTab()];
   int current = 0;
@@ -96,6 +212,17 @@ class AppState extends ChangeNotifier {
 
   List<RazedPalette> get allPalettes => [...razedPalettes, ...customThemes];
   RazedPalette get palette => paletteById(themeId, allPalettes);
+
+  UserProfile? get profile {
+    if (_currentEmail == null) return null;
+    for (final acc in _accounts) {
+      if (acc.email.toLowerCase() == _currentEmail!.toLowerCase()) return acc;
+    }
+    return null;
+  }
+
+  int get activeDownloadsCount =>
+      downloads.where((d) => d.status == DownloadStatus.downloading).length;
 
   SearchEngine get engine {
     if (engineId == 'custom' && customSearchUrl.contains('%s')) {
@@ -129,6 +256,9 @@ class AppState extends ChangeNotifier {
       bookmarks = _readList('bookmarks');
     }
     history = _readList('history');
+    downloads = _readDownloads();
+    _readAccounts();
+    _currentEmail = _prefs!.getString('current_profile_email');
   }
 
   List<RazedPalette> _readThemes(String key) {
@@ -163,6 +293,37 @@ class AppState extends ChangeNotifier {
     _prefs?.setString(key, jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 
+  void _readAccounts() {
+    _accounts.clear();
+    final raw = _prefs?.getString('accounts');
+    if (raw == null) return;
+    try {
+      for (final item in jsonDecode(raw) as List) {
+        _accounts.add(UserProfile.fromJson(Map<String, dynamic>.from(item as Map)));
+      }
+    } catch (_) {}
+  }
+
+  void _writeAccounts() {
+    _prefs?.setString('accounts', jsonEncode(_accounts.map((a) => a.toJson()).toList()));
+  }
+
+  List<DownloadItem> _readDownloads() {
+    final raw = _prefs?.getString('downloads');
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => DownloadItem.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _writeDownloads() {
+    _prefs?.setString('downloads', jsonEncode(downloads.map((d) => d.toJson()).toList()));
+  }
+
   void _scheduleHistorySave() {
     _historySaveTimer?.cancel();
     _historySaveTimer = Timer(const Duration(milliseconds: 500), () {
@@ -170,11 +331,321 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  void _scheduleDownloadNotify() {
+    if (_downloadUiTimer?.isActive ?? false) return;
+    _downloadUiTimer = Timer(const Duration(milliseconds: 120), () {
+      notifyListeners();
+    });
+  }
+
   @override
   void dispose() {
     _historySaveTimer?.cancel();
+    _downloadUiTimer?.cancel();
+    for (final c in _activeDownloadClients.values) {
+      c.close();
+    }
+    _activeDownloadClients.clear();
     addressFocus.dispose();
     super.dispose();
+  }
+
+  // ───────── Профиль и аккаунты ─────────
+
+  static String _generateSalt() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    return base64UrlEncode(bytes);
+  }
+
+  static String _hashPassword(String password, String salt) {
+    final bytes = utf8.encode('$salt::$password');
+    return sha256.convert(bytes).toString();
+  }
+
+  String? registerProfile({
+    required String name,
+    required String email,
+    required String password,
+    required int avatarIndex,
+  }) {
+    final cleanName = name.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanName.isEmpty) return 'Введите имя.';
+    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return 'Введите корректный email.';
+    }
+    if (password.length < 6) {
+      return 'Пароль должен быть не короче 6 символов.';
+    }
+    if (_accounts.any((a) => a.email.toLowerCase() == cleanEmail)) {
+      return 'Аккаунт с таким email уже существует.';
+    }
+    final salt = _generateSalt();
+    final hash = _hashPassword(password, salt);
+    _accounts.add(UserProfile(
+      name: cleanName,
+      email: cleanEmail,
+      avatarIndex: avatarIndex,
+      salt: salt,
+      passwordHash: hash,
+    ));
+    _currentEmail = cleanEmail;
+    _writeAccounts();
+    _prefs?.setString('current_profile_email', cleanEmail);
+    notifyListeners();
+    return null;
+  }
+
+  String? loginProfile({
+    required String email,
+    required String password,
+  }) {
+    final cleanEmail = email.trim().toLowerCase();
+    final idx = _accounts.indexWhere((a) => a.email.toLowerCase() == cleanEmail);
+    if (idx < 0) return 'Аккаунт с таким email не найден.';
+    final acc = _accounts[idx];
+    if (_hashPassword(password, acc.salt) != acc.passwordHash) {
+      return 'Неверный пароль.';
+    }
+    _currentEmail = acc.email;
+    _prefs?.setString('current_profile_email', acc.email);
+    notifyListeners();
+    return null;
+  }
+
+  void updateProfile({String? name, int? avatarIndex}) {
+    final currentProfile = profile;
+    if (currentProfile == null) return;
+    final idx = _accounts.indexWhere((a) => a.email == currentProfile.email);
+    if (idx < 0) return;
+    final updatedName = name?.trim();
+    _accounts[idx] = currentProfile.copyWith(
+      name: (updatedName != null && updatedName.isNotEmpty) ? updatedName : null,
+      avatarIndex: avatarIndex,
+    );
+    _writeAccounts();
+    notifyListeners();
+  }
+
+  void signOut() {
+    _currentEmail = null;
+    _prefs?.remove('current_profile_email');
+    notifyListeners();
+  }
+
+  // ───────── Менеджер загрузок ─────────
+
+  static String _sanitizeFileName(String raw) {
+    var name = raw.replaceAll('\\', '/').split('/').last.trim();
+    name = name.replaceAll(RegExp(r'[\x00-\x1F<>:"/\\|?*]'), '_');
+    name = name.replaceAll('..', '_');
+    if (name.isEmpty || name == '.' || name == '_') {
+      name = 'download_${DateTime.now().millisecondsSinceEpoch}';
+    }
+    if (name.length > 120) {
+      final dot = name.lastIndexOf('.');
+      if (dot > 0 && name.length - dot <= 16) {
+        final ext = name.substring(dot);
+        name = name.substring(0, 120 - ext.length) + ext;
+      } else {
+        name = name.substring(0, 120);
+      }
+    }
+    return name;
+  }
+
+  Future<Directory> _resolveDownloadsDir() async {
+    if (Platform.isAndroid) {
+      final publicDownloads = Directory('/storage/emulated/0/Download');
+      try {
+        if (await publicDownloads.exists()) {
+          final testFile = File('${publicDownloads.path}/.raze_write_test');
+          await testFile.writeAsString('');
+          await testFile.delete();
+          return publicDownloads;
+        }
+      } catch (_) {}
+      final ext = await getExternalStorageDirectory();
+      if (ext != null) {
+        final sub = Directory('${ext.path}/Downloads');
+        await sub.create(recursive: true);
+        return sub;
+      }
+    }
+    final dir = await getDownloadsDirectory();
+    if (dir != null) {
+      await dir.create(recursive: true);
+      return dir;
+    }
+    final fallback = await getApplicationDocumentsDirectory();
+    final sub = Directory('${fallback.path}/Downloads');
+    await sub.create(recursive: true);
+    return sub;
+  }
+
+  Future<String> _uniqueFilePath(Directory dir, String fileName) async {
+    final baseDir = dir.absolute.path;
+    final sep = Platform.pathSeparator;
+    final safeName = _sanitizeFileName(fileName);
+    var candidate = '$baseDir$sep$safeName';
+    if (!await File(candidate).exists()) return candidate;
+
+    final dot = safeName.lastIndexOf('.');
+    final stem = dot > 0 ? safeName.substring(0, dot) : safeName;
+    final ext = dot > 0 ? safeName.substring(dot) : '';
+    var counter = 1;
+    while (counter < 1000) {
+      candidate = '$baseDir$sep$stem ($counter)$ext';
+      if (!await File(candidate).exists()) return candidate;
+      counter++;
+    }
+    return '$baseDir$sep${DateTime.now().millisecondsSinceEpoch}_$safeName';
+  }
+
+  Future<DownloadItem?> startDownload({
+    required String url,
+    String? suggestedFilename,
+    String? userAgent,
+  }) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+
+    final rawName = (suggestedFilename != null && suggestedFilename.trim().isNotEmpty)
+        ? suggestedFilename.trim()
+        : (uri.pathSegments.isNotEmpty ? uri.pathSegments.last : 'download');
+    final cleanName = _sanitizeFileName(rawName);
+
+    final id = 'dl-${DateTime.now().microsecondsSinceEpoch}';
+    final dir = await _resolveDownloadsDir();
+    final filePath = await _uniqueFilePath(dir, cleanName);
+    final finalName = filePath.replaceAll('\\', '/').split('/').last;
+
+    // Дополнительная проверка, что путь строго внутри папки загрузок
+    final dirPrefix = dir.absolute.path.endsWith(Platform.pathSeparator)
+        ? dir.absolute.path
+        : '${dir.absolute.path}${Platform.pathSeparator}';
+    if (!File(filePath).absolute.path.startsWith(dirPrefix)) {
+      return null;
+    }
+
+    final item = DownloadItem(
+      id: id,
+      fileName: finalName,
+      url: url,
+      filePath: filePath,
+      status: DownloadStatus.downloading,
+    );
+    downloads.insert(0, item);
+    _writeDownloads();
+    notifyListeners();
+
+    final client = http.Client();
+    _activeDownloadClients[id] = client;
+
+    unawaited(_performDownload(client, uri, item, userAgent));
+    return item;
+  }
+
+  Future<void> _performDownload(
+    http.Client client,
+    Uri uri,
+    DownloadItem item,
+    String? userAgent,
+  ) async {
+    IOSink? sink;
+    try {
+      final request = http.Request('GET', uri);
+      if (userAgent != null && userAgent.isNotEmpty) {
+        request.headers['User-Agent'] = userAgent;
+      }
+      final response = await client.send(request);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      item.totalBytes = response.contentLength ?? -1;
+      final file = File(item.filePath);
+      sink = file.openWrite();
+
+      await for (final chunk in response.stream) {
+        if (item.status == DownloadStatus.canceled) break;
+        sink.add(chunk);
+        item.receivedBytes += chunk.length;
+        _scheduleDownloadNotify();
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (item.status == DownloadStatus.canceled) {
+        if (await file.exists()) await file.delete();
+      } else {
+        item.status = DownloadStatus.completed;
+        if (item.totalBytes <= 0) item.totalBytes = item.receivedBytes;
+      }
+    } catch (e) {
+      await sink?.close();
+      if (item.status != DownloadStatus.canceled) {
+        item.status = DownloadStatus.failed;
+        item.error = e.toString();
+      }
+    } finally {
+      _activeDownloadClients.remove(item.id)?.close();
+      _writeDownloads();
+      notifyListeners();
+    }
+  }
+
+  void cancelDownload(DownloadItem item) {
+    if (item.status != DownloadStatus.downloading) return;
+    item.status = DownloadStatus.canceled;
+    _activeDownloadClients.remove(item.id)?.close();
+    _writeDownloads();
+    notifyListeners();
+  }
+
+  void removeDownload(DownloadItem item) {
+    if (item.status == DownloadStatus.downloading) {
+      cancelDownload(item);
+    }
+    downloads.remove(item);
+    _writeDownloads();
+    notifyListeners();
+  }
+
+  void clearDownloads() {
+    for (final d in downloads.where((x) => x.status == DownloadStatus.downloading).toList()) {
+      cancelDownload(d);
+    }
+    downloads.clear();
+    _writeDownloads();
+    notifyListeners();
+  }
+
+  Future<void> openDownload(DownloadItem item) async {
+    if (item.filePath.isEmpty) return;
+    final file = File(item.filePath);
+    if (!await file.exists()) return;
+    await OpenFilex.open(item.filePath);
+  }
+
+  Future<void> showDownloadInFolder(DownloadItem item) async {
+    if (item.filePath.isEmpty) return;
+    final file = File(item.filePath);
+    if (Platform.isWindows) {
+      if (await file.exists()) {
+        await Process.run('explorer.exe', ['/select,', file.absolute.path], runInShell: false);
+      } else {
+        await Process.run('explorer.exe', [file.parent.absolute.path], runInShell: false);
+      }
+    } else {
+      final parentDir = file.parent;
+      if (await parentDir.exists()) {
+        await OpenFilex.open(parentDir.path);
+      }
+    }
   }
 
   // ───────── Настройки и темы ─────────
@@ -253,7 +724,7 @@ class AppState extends ChangeNotifier {
 
   void resetSettings() {
     engineId = 'razed';
-    customSearchUrl = 'https://netlify.app';
+    customSearchUrl = 'https://search.brave.com/search?q=%s';
     showBookmarksBar = true;
     javascriptEnabled = true;
     blockPopups = true;

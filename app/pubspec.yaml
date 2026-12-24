@@ -11,8 +11,16 @@ dependencies:
     sdk: flutter
   # Движок страниц: системный WebView на Android и Microsoft Edge WebView2 на Windows
   flutter_inappwebview: ^6.1.5
-  # Хранение настроек, закладок и истории на устройстве
+  # Хранение настроек, закладок, профиля, загрузок и истории на устройстве
   shared_preferences: ^2.3.3
+  # Хеширование паролей локального профиля (SHA-256 + соль)
+  crypto: ^3.0.6
+  # Потоковая загрузка файлов с отслеживанием прогресса
+  http: ^1.2.2
+  # Определение системной папки «Загрузки» (Downloads) на Windows и Android
+  path_provider: ^2.1.5
+  # Открытие скачанных файлов системным приложением
+  open_filex: ^4.5.0
 
 dev_dependencies:
   flutter_test:

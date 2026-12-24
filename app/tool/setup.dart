@@ -1,12 +1,12 @@
-// Подготовка проекта Razed к сборке.
+// Подготовка проекта Raze к сборке.
 //
 // Запуск из папки app:   dart run tool/setup.dart
 //
 // Что делает скрипт:
-//  1. Создаёт платформенные папки android/ и windows/ (flutter create).
-//  2. Разрешает приложению выход в интернет на Android и даёт ему имя «Razed».
+//  1. Создаёт платформенные папки android/ и windows/ (flutter create), сохраняя готовые иконки.
+//  2. Разрешает приложению выход в интернет и сохранения в «Загрузки» на Android, задаёт имя «Raze».
 //  3. Задаёт заголовок окна на Windows.
-//  4. Скачивает зависимости и генерирует иконки.
+//  4. Скачивает зависимости и обновляет иконки (app_icon.ico и mipmap-*/ic_launcher.png).
 import 'dart:io';
 
 Future<void> main() async {
@@ -14,6 +14,10 @@ Future<void> main() async {
     stderr.writeln('Запустите скрипт из папки app (там, где pubspec.yaml).');
     exit(1);
   }
+
+  // Сохраняем предварительно сгенерированные иконки на случай, если flutter create их затронет
+  final savedIco = File('windows/runner/resources/app_icon.ico');
+  final savedIcoBytes = savedIco.existsSync() ? savedIco.readAsBytesSync() : null;
 
   await _run('flutter', [
     'create',
@@ -30,7 +34,13 @@ Future<void> main() async {
 
   final iconsOk = await _run('dart', ['run', 'flutter_launcher_icons'], required: false);
   if (!iconsOk) {
-    stdout.writeln('! Иконки не сгенерированы — приложение соберётся со стандартной иконкой Flutter.');
+    if (savedIcoBytes != null) {
+      savedIco.parent.createSync(recursive: true);
+      savedIco.writeAsBytesSync(savedIcoBytes);
+      stdout.writeln('✓ Восстановлена готовая иконка windows/runner/resources/app_icon.ico');
+    } else {
+      stdout.writeln('! Иконки не сгенерированы — проверьте assets/icon.png.');
+    }
   }
 
   stdout.writeln('''
@@ -55,6 +65,13 @@ void _patchAndroidManifest() {
       '<application',
       '<uses-permission android:name="android.permission.INTERNET"/>\n'
           '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n'
+          '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>\n'
+          '    <application',
+    );
+  } else if (!xml.contains('WRITE_EXTERNAL_STORAGE')) {
+    xml = xml.replaceFirst(
+      '<application',
+      '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>\n'
           '    <application',
     );
   }
@@ -66,7 +83,7 @@ void _patchAndroidManifest() {
     );
   }
   file.writeAsStringSync(xml);
-  stdout.writeln('✓ Android: разрешён интернет, имя приложения — Raze');
+  stdout.writeln('✓ Android: разрешён интернет и загрузки, имя приложения — Raze');
 }
 
 void _patchWindowsTitle() {

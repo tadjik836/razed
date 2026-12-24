@@ -4,6 +4,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../app_state.dart';
 import 'common.dart';
+import 'menu.dart';
 
 /// Содержимое вкладки: стартовая страница Raze или веб-страница.
 class TabView extends StatelessWidget {
@@ -42,6 +43,7 @@ class _WebPage extends StatelessWidget {
         javaScriptCanOpenWindowsAutomatically: !app.blockPopups,
         thirdPartyCookiesEnabled: !app.blockThirdPartyCookies,
         cacheEnabled: true,
+        useOnDownloadStart: true,
         mediaPlaybackRequiresUserGesture: false,
         allowsInlineMediaPlayback: true,
         supportZoom: true,
@@ -54,6 +56,31 @@ class _WebPage extends StatelessWidget {
         final scheme = action.request.url?.scheme.toLowerCase() ?? 'https';
         if (!_allowedSchemes.contains(scheme)) return NavigationActionPolicy.CANCEL;
         return NavigationActionPolicy.ALLOW;
+      },
+      onDownloadStartRequest: (controller, request) async {
+        final url = request.url.toString();
+        final item = await app.startDownload(
+          url: url,
+          suggestedFilename: request.suggestedFilename,
+          userAgent: request.userAgent,
+        );
+        if (!context.mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        if (item == null) {
+          messenger.showSnackBar(
+            const SnackBar(content: Text('Не удалось начать загрузку этого адреса')),
+          );
+          return;
+        }
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Скачивание: ${item.fileName}'),
+            action: SnackBarAction(
+              label: 'Загрузки',
+              onPressed: () => showBrowserMenu(context, initialTab: 3),
+            ),
+          ),
+        );
       },
       onLoadStart: (controller, url) {
         if (url != null) tab.url = url.toString();
@@ -186,11 +213,6 @@ class _HomeViewState extends State<HomeView> {
                     letterSpacing: -1.6,
                     height: 1,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Chromium · свои темы · ничего лишнего.',
-                  style: TextStyle(color: p.muted, fontSize: 14),
                 ),
                 const SizedBox(height: 28),
                 TextField(

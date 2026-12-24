@@ -1,9 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../themes.dart';
 import '../url_utils.dart';
 import 'common.dart';
+import 'profile.dart';
 import 'tab_view.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) {
@@ -20,86 +23,605 @@ void _push(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 }
 
-/// Главное меню браузера Raze.
-void showBrowserMenu(BuildContext context) {
-  _sheet(context, (sheetContext) {
-    final app = AppScope.of(sheetContext);
-    final p = app.palette;
-
-    void go(Widget page) {
-      Navigator.pop(sheetContext);
-      _push(context, page);
-    }
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-              child: Text('Тема', style: TextStyle(color: p.muted, fontSize: 12, letterSpacing: 0.6)),
-            ),
-            const SizedBox(height: 92, child: ThemePicker(compact: true)),
-            const SizedBox(height: 8),
-            _MenuItem(
-              icon: Icons.add_rounded,
-              label: 'Новая вкладка',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                app.newTab();
-              },
-            ),
-            _MenuItem(
-              icon: Icons.star_outline_rounded,
-              label: 'Закладки',
-              trailing: '${app.bookmarks.length}',
-              onTap: () => go(const BookmarksPage()),
-            ),
-            _MenuItem(
-              icon: Icons.history_rounded,
-              label: 'История',
-              onTap: () => go(const HistoryPage()),
-            ),
-            _MenuItem(
-              icon: Icons.extension_outlined,
-              label: 'Магазин Chrome',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                app.open('https://chromewebstore.google.com/category/themes');
-              },
-            ),
-            _MenuItem(
-              icon: Icons.tune_rounded,
-              label: 'Расширенные настройки',
-              onTap: () => go(const SettingsPage()),
-            ),
-          ],
+/// Выдвижная боковая панель слева в стиле Chrome (темы, закладки, история, загрузки, настройки).
+Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Закрыть панель',
+    barrierColor: Colors.black.withValues(alpha: 0.45),
+    transitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (dialogContext, animation, secondaryAnimation) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: _SidePanel(
+          hostContext: context,
+          initialTab: initialTab,
         ),
-      ),
-    );
-  });
+      );
+    },
+    transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      return SlideTransition(
+        position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(curved),
+        child: child,
+      );
+    },
+  );
 }
 
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({required this.icon, required this.label, required this.onTap, this.trailing});
+class _SidePanel extends StatefulWidget {
+  const _SidePanel({required this.hostContext, required this.initialTab});
 
-  final IconData icon;
-  final String label;
-  final String? trailing;
-  final VoidCallback onTap;
+  final BuildContext hostContext;
+  final int initialTab;
+
+  @override
+  State<_SidePanel> createState() => _SidePanelState();
+}
+
+class _SidePanelState extends State<_SidePanel> {
+  late int _tab = widget.initialTab.clamp(0, 4);
+
+  static const _tabs = <(IconData, String)>[
+    (Icons.palette_outlined, 'Темы'),
+    (Icons.star_outline_rounded, 'Закладки'),
+    (Icons.history_rounded, 'История'),
+    (Icons.download_rounded, 'Загрузки'),
+    (Icons.tune_rounded, 'Настройки'),
+  ];
+
+  void _openPage(Widget page) {
+    Navigator.of(context).pop();
+    _push(widget.hostContext, page);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = AppScope.of(context).palette;
-    return ListTile(
-      leading: Icon(icon, color: p.text),
-      title: Text(label, style: TextStyle(color: p.text, fontWeight: FontWeight.w500)),
-      trailing: trailing == null ? null : Text(trailing!, style: TextStyle(color: p.muted)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      onTap: onTap,
+    final app = AppScope.of(context);
+    final p = app.palette;
+    final width = math.min(350.0, MediaQuery.sizeOf(context).width * 0.9);
+    final user = app.profile;
+
+    return Material(
+      color: p.surface,
+      elevation: 16,
+      borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: width,
+        height: double.infinity,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Заголовок панели
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                child: Row(
+                  children: [
+                    RazedMark(size: 28, palette: p),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Raze',
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (user != null)
+                      InkWell(
+                        onTap: () => _openPage(const ProfileScreen()),
+                        borderRadius: BorderRadius.circular(99),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: ProfileAvatar(index: user.avatarIndex, size: 26),
+                        ),
+                      ),
+                    IconButton(
+                      icon: Icon(Icons.close_rounded, color: p.muted),
+                      tooltip: 'Закрыть',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              // Вкладки переключения разделов панели
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: _tabs.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  itemBuilder: (context, i) {
+                    final (icon, label) = _tabs[i];
+                    final selected = i == _tab;
+                    final badge = i == 3 && app.activeDownloadsCount > 0
+                        ? ' (${app.activeDownloadsCount})'
+                        : '';
+                    return ChoiceChip(
+                      showCheckmark: false,
+                      selected: selected,
+                      label: Text('$label$badge'),
+                      avatar: Icon(
+                        icon,
+                        size: 16,
+                        color: selected ? p.onAccent : p.muted,
+                      ),
+                      selectedColor: p.accent,
+                      backgroundColor: p.surfaceHigh,
+                      labelStyle: TextStyle(
+                        color: selected ? p.onAccent : p.text,
+                        fontSize: 12.5,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                      side: BorderSide.none,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      onSelected: (_) => setState(() => _tab = i),
+                    );
+                  },
+                ),
+              ),
+              Divider(height: 16, color: p.muted.withValues(alpha: 0.16)),
+              Expanded(
+                child: switch (_tab) {
+                  0 => _ThemesSection(onOpenPage: _openPage),
+                  1 => _BookmarksSection(onClose: () => Navigator.of(context).pop()),
+                  2 => _HistorySection(onClose: () => Navigator.of(context).pop()),
+                  3 => _DownloadsSection(),
+                  _ => _QuickSettingsSection(onOpenPage: _openPage),
+                },
+              ),
+              // Нижняя быстрая строка
+              Divider(height: 1, color: p.muted.withValues(alpha: 0.16)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        app.newTab();
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Новая вкладка'),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(Icons.open_in_full_rounded, size: 18, color: p.muted),
+                      tooltip: 'Открыть на весь экран',
+                      onPressed: () {
+                        switch (_tab) {
+                          case 1:
+                            _openPage(const BookmarksPage());
+                          case 2:
+                            _openPage(const HistoryPage());
+                          case 3:
+                            _openPage(const DownloadsPage());
+                          default:
+                            _openPage(const SettingsPage());
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemesSection extends StatelessWidget {
+  const _ThemesSection({required this.onOpenPage});
+
+  final ValueChanged<Widget> onOpenPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      children: [
+        Text(
+          'Активная: ${p.name}',
+          style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        const ThemePicker(),
+        const SizedBox(height: 16),
+        FilledButton.tonalIcon(
+          onPressed: () => _showCustomThemeDialog(context),
+          icon: const Icon(Icons.palette_outlined, size: 18),
+          label: const Text('Создать свою тему'),
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: () => _showChromeThemeImportDialog(context),
+          icon: const Icon(Icons.download_rounded, size: 18),
+          label: const Text('Импорт темы Chrome (JSON)'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            app.open('https://chromewebstore.google.com/category/themes');
+          },
+          icon: const Icon(Icons.storefront_outlined, size: 18),
+          label: const Text('Магазин тем Chrome'),
+        ),
+      ],
+    );
+  }
+}
+
+class _BookmarksSection extends StatelessWidget {
+  const _BookmarksSection({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          child: Row(
+            children: [
+              Text('Закладки (${app.bookmarks.length})',
+                  style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => showAddBookmarkDialog(context),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Добавить'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: app.bookmarks.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('Закладок пока нет.', style: TextStyle(color: p.muted)),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  itemCount: app.bookmarks.length,
+                  itemBuilder: (context, i) {
+                    final e = app.bookmarks[i];
+                    return ListTile(
+                      dense: true,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      leading: SiteBadge(url: e.url, size: 26),
+                      title: Text(
+                        e.title.isEmpty ? displayHost(e.url) : e.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.text),
+                      ),
+                      subtitle: Text(
+                        prettyUrl(e.url),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.muted, fontSize: 11.5),
+                      ),
+                      trailing: IconButton(
+                        icon: Icon(Icons.close_rounded, color: p.muted, size: 18),
+                        onPressed: () => app.removeBookmark(e),
+                      ),
+                      onTap: () {
+                        onClose();
+                        app.open(e.url);
+                      },
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistorySection extends StatelessWidget {
+  const _HistorySection({required this.onClose});
+
+  final VoidCallback onClose;
+
+  String _time(DateTime t) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(t.day)}.${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          child: Row(
+            children: [
+              Text('История (${app.history.length})',
+                  style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              if (app.history.isNotEmpty)
+                TextButton(onPressed: app.clearHistory, child: const Text('Очистить')),
+            ],
+          ),
+        ),
+        Expanded(
+          child: app.history.isEmpty
+              ? Center(child: Text('История пуста.', style: TextStyle(color: p.muted)))
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  itemCount: app.history.length,
+                  itemBuilder: (context, i) {
+                    final e = app.history[i];
+                    return ListTile(
+                      dense: true,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      leading: SiteBadge(url: e.url, size: 26),
+                      title: Text(
+                        e.title.isEmpty ? displayHost(e.url) : e.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.text),
+                      ),
+                      subtitle: Text(
+                        '${_time(e.time)} · ${displayHost(e.url)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: p.muted, fontSize: 11.5),
+                      ),
+                      trailing: IconButton(
+                        icon: Icon(Icons.close_rounded, color: p.muted, size: 18),
+                        onPressed: () => app.removeHistory(e),
+                      ),
+                      onTap: () {
+                        onClose();
+                        app.open(e.url);
+                      },
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes < 0) return '—';
+  if (bytes < 1024) return '$bytes Б';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} КБ';
+  if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ';
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} ГБ';
+}
+
+class _DownloadsSection extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 8, 4),
+          child: Row(
+            children: [
+              Text('Загрузки (${app.downloads.length})',
+                  style: TextStyle(color: p.muted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              if (app.downloads.isNotEmpty)
+                TextButton(onPressed: app.clearDownloads, child: const Text('Очистить')),
+            ],
+          ),
+        ),
+        Expanded(
+          child: app.downloads.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'Загрузок пока нет.\nСкачанные файлы появятся здесь и в папке «Загрузки».',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: p.muted),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  itemCount: app.downloads.length,
+                  itemBuilder: (context, i) => _DownloadTile(item: app.downloads[i]),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DownloadTile extends StatelessWidget {
+  const _DownloadTile({required this.item});
+
+  final DownloadItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+
+    final statusText = switch (item.status) {
+      DownloadStatus.downloading =>
+        item.totalBytes > 0
+            ? '${_formatBytes(item.receivedBytes)} / ${_formatBytes(item.totalBytes)}'
+            : 'Скачивание · ${_formatBytes(item.receivedBytes)}',
+      DownloadStatus.completed => 'Готово · ${_formatBytes(item.receivedBytes)}',
+      DownloadStatus.canceled => 'Отменено',
+      DownloadStatus.failed => 'Ошибка загрузки',
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: p.surfaceHigh,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                switch (item.status) {
+                  DownloadStatus.downloading => Icons.downloading_rounded,
+                  DownloadStatus.completed => Icons.insert_drive_file_outlined,
+                  DownloadStatus.canceled => Icons.cancel_outlined,
+                  DownloadStatus.failed => Icons.error_outline_rounded,
+                },
+                size: 20,
+                color: item.status == DownloadStatus.failed ? const Color(0xFFE5484D) : p.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  item.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+              ),
+              IconButton(
+                icon: Icon(
+                  item.status == DownloadStatus.downloading
+                      ? Icons.stop_rounded
+                      : Icons.close_rounded,
+                  size: 18,
+                  color: p.muted,
+                ),
+                tooltip: item.status == DownloadStatus.downloading ? 'Отменить' : 'Удалить из списка',
+                visualDensity: VisualDensity.compact,
+                onPressed: () {
+                  if (item.status == DownloadStatus.downloading) {
+                    app.cancelDownload(item);
+                  } else {
+                    app.removeDownload(item);
+                  }
+                },
+              ),
+            ],
+          ),
+          Text(statusText, style: TextStyle(color: p.muted, fontSize: 11.5)),
+          if (item.status == DownloadStatus.downloading) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: item.progress,
+              minHeight: 3,
+              color: p.accent,
+              backgroundColor: p.background,
+            ),
+          ],
+          if (item.status == DownloadStatus.completed) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: [
+                TextButton.icon(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: () => app.openDownload(item),
+                  icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                  label: const Text('Открыть'),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  onPressed: () => app.showDownloadInFolder(item),
+                  icon: const Icon(Icons.folder_open_rounded, size: 15),
+                  label: const Text('Показать в папке'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickSettingsSection extends StatelessWidget {
+  const _QuickSettingsSection({required this.onOpenPage});
+
+  final ValueChanged<Widget> onOpenPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      children: [
+        SwitchListTile(
+          dense: true,
+          title: Text('Блокировка трекеров', style: TextStyle(color: p.text)),
+          value: app.blockTrackers,
+          onChanged: (v) => app.updateBool('blockTrackers', v),
+        ),
+        SwitchListTile(
+          dense: true,
+          title: Text('Блокировать всплывающие окна', style: TextStyle(color: p.text)),
+          value: app.blockPopups,
+          onChanged: (v) => app.updateBool('blockPopups', v),
+        ),
+        SwitchListTile(
+          dense: true,
+          title: Text('Экономия памяти', style: TextStyle(color: p.text)),
+          value: app.memorySaver,
+          onChanged: (v) => app.updateBool('memorySaver', v),
+        ),
+        const SizedBox(height: 6),
+        ListTile(
+          leading: Icon(Icons.tune_rounded, color: p.accent),
+          title: Text('Все настройки', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
+          trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          onTap: () => onOpenPage(const SettingsPage()),
+        ),
+        ListTile(
+          leading: Icon(Icons.account_circle_outlined, color: p.text),
+          title: Text(app.profile == null ? 'Войти в профиль' : app.profile!.name,
+              style: TextStyle(color: p.text)),
+          subtitle: app.profile == null ? null : Text(app.profile!.email, style: TextStyle(color: p.muted, fontSize: 12)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          onTap: () => onOpenPage(const ProfileScreen()),
+        ),
+        ListTile(
+          leading: Icon(Icons.storefront_outlined, color: p.text),
+          title: Text('Магазин Chrome', style: TextStyle(color: p.text)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          onTap: () {
+            Navigator.of(context).pop();
+            app.open('https://chromewebstore.google.com/category/themes');
+          },
+        ),
+        const Divider(),
+        ListTile(
+          leading: RazedMark(size: 32, palette: p),
+          title: Text('Raze 1.0', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+          subtitle: Text('Flutter + Chromium WebView', style: TextStyle(color: p.muted, fontSize: 12)),
+        ),
+      ],
     );
   }
 }
@@ -234,8 +756,8 @@ class _ThemeCard extends StatelessWidget {
         children: [
           AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            width: 92,
-            height: 62,
+            width: 88,
+            height: 58,
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: p.background,
@@ -249,15 +771,15 @@ class _ThemeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  height: 10,
+                  height: 9,
                   decoration: BoxDecoration(color: p.surfaceHigh, borderRadius: BorderRadius.circular(5)),
                 ),
                 const Spacer(),
                 Row(
                   children: [
                     Container(
-                      width: 14,
-                      height: 14,
+                      width: 13,
+                      height: 13,
                       decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(4)),
                     ),
                     const SizedBox(width: 5),
@@ -407,6 +929,41 @@ class HistoryPage extends StatelessWidget {
   }
 }
 
+class DownloadsPage extends StatelessWidget {
+  const DownloadsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final p = app.palette;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Загрузки', style: TextStyle(fontWeight: FontWeight.w700)),
+        actions: [
+          if (app.downloads.isNotEmpty)
+            TextButton(onPressed: app.clearDownloads, child: const Text('Очистить')),
+        ],
+      ),
+      body: app.downloads.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Загрузок пока нет.\nСкачанные файлы появятся здесь и в папке «Загрузки».',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.muted),
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: app.downloads.length,
+              itemBuilder: (context, i) => _DownloadTile(item: app.downloads[i]),
+            ),
+    );
+  }
+}
+
 Future<void> _showChromeThemeImportDialog(BuildContext context) async {
   final app = AppScope.read(context);
   final p = app.palette;
@@ -449,7 +1006,7 @@ Future<void> _showChromeThemeImportDialog(BuildContext context) async {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Импортирована тема «${imported.name}»')),
                 );
-              } catch (e) {
+              } catch (_) {
                 setDialogState(() => error = 'Некорректный JSON темы Chrome');
               }
             },

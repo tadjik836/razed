@@ -5,12 +5,12 @@ import 'app_state.dart';
 import 'widgets/address_bar.dart';
 import 'widgets/common.dart';
 import 'widgets/menu.dart';
+import 'widgets/profile.dart';
 import 'widgets/tab_strip.dart';
 import 'widgets/tab_view.dart';
 
-/// Главный экран. На широком окне (Windows) — вкладки сверху, как в
-/// настольных браузерах. На телефоне (Android) — адрес сверху, кнопки снизу,
-/// чтобы до них дотягивался большой палец.
+/// Главный экран Raze. На широком окне (Windows) — вкладки сверху,
+/// боковая панель слева по кнопке меню, кнопка профиля рядом с адресом.
 class BrowserScreen extends StatelessWidget {
   const BrowserScreen({super.key});
 
@@ -99,10 +99,15 @@ class _Toolbar extends StatelessWidget {
 
     return Container(
       color: p.surface,
-      padding: EdgeInsets.fromLTRB(wide ? 8 : 10, 8, wide ? 8 : 6, 8),
+      padding: EdgeInsets.fromLTRB(wide ? 8 : 8, 8, wide ? 8 : 6, 8),
       child: Row(
         children: [
           if (wide) ...[
+            ToolButton(
+              icon: Icons.menu_rounded,
+              tooltip: 'Боковая панель (темы, закладки, настройки)',
+              onPressed: () => showBrowserMenu(context),
+            ),
             ToolButton(
               icon: Icons.arrow_back_rounded,
               tooltip: 'Назад (Alt+←)',
@@ -140,12 +145,14 @@ class _Toolbar extends StatelessWidget {
               tooltip: tab.isLoading ? 'Остановить' : 'Обновить',
               onPressed: app.reloadOrStop,
             ),
-          if (wide)
+          if (app.activeDownloadsCount > 0)
             ToolButton(
-              icon: Icons.more_horiz_rounded,
-              tooltip: 'Меню',
-              onPressed: () => showBrowserMenu(context),
+              icon: Icons.downloading_rounded,
+              tooltip: 'Идут загрузки: ${app.activeDownloadsCount}',
+              color: p.accent,
+              onPressed: () => showBrowserMenu(context, initialTab: 3),
             ),
+          ProfileButton(showName: wide),
         ],
       ),
     );
@@ -198,6 +205,11 @@ class _BottomBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               ToolButton(
+                icon: Icons.menu_rounded,
+                tooltip: 'Боковая панель',
+                onPressed: () => showBrowserMenu(context),
+              ),
+              ToolButton(
                 icon: Icons.arrow_back_rounded,
                 tooltip: 'Назад',
                 onPressed: tab.isHome ? null : () => app.goBack(),
@@ -213,11 +225,6 @@ class _BottomBar extends StatelessWidget {
                 onPressed: tab.isHome ? null : app.goHome,
               ),
               TabCounterButton(count: app.tabs.length, onPressed: () => showTabsSheet(context)),
-              ToolButton(
-                icon: Icons.more_horiz_rounded,
-                tooltip: 'Меню',
-                onPressed: () => showBrowserMenu(context),
-              ),
             ],
           ),
         ),
