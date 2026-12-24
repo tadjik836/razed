@@ -71,8 +71,9 @@ class AppState extends ChangeNotifier {
   double _lastReportedProgress = 1;
 
   String themeId = 'graphite';
-  String engineId = 'google';
-  String customSearchUrl = 'https://search.brave.com/search?q=%s';
+  String engineId = 'razed';
+  String customSearchUrl = 'https://netlify.app';
+
 
   bool showBookmarksBar = true;
   bool javascriptEnabled = true;
@@ -251,8 +252,8 @@ class AppState extends ChangeNotifier {
   }
 
   void resetSettings() {
-    engineId = 'google';
-    customSearchUrl = 'https://search.brave.com/search?q=%s';
+    engineId = 'razed';
+    customSearchUrl = 'https://netlify.app';
     showBookmarksBar = true;
     javascriptEnabled = true;
     blockPopups = true;
