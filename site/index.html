@@ -3,8 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Razed — минималистичный браузер для Windows и Android</title>
-  <meta name="description" content="Razed — кроссплатформенный браузер на Flutter: вкладки, закладки, история и шесть тем оформления. Один код — APK для Android и EXE для Windows.">
+  <title>Raze — минималистичный браузер для Windows и Android</title>
+  <meta name="description" content="Raze — браузер на базе Chromium/Flutter: настраиваемые закладки, свои темы с импортом из Магазина Chrome и расширенные настройки в стиле Chrome.">
+  <meta property="og:title" content="Raze — минималистичный браузер для Windows и Android">
+  <meta property="og:description" content="Raze — браузер на базе Chromium/Flutter: настраиваемые закладки, свои темы с импортом из Магазина Chrome и расширенные настройки в стиле Chrome.">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,13 +19,13 @@
 
   <header class="top">
     <a class="brand" href="/">
-      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="28"/><path d="M34 73 V50 A20 20 0 0 1 54 30 H62"/><circle cx="70" cy="73" r="8"/></svg>
-      <span>Razed</span>
+      <svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26"/><path d="M18 23 L25 27 L27 25 L33 32 L36 30 L41 39 L45 47 L38 45 L35 47 L29 40 L26 42 L22 33 Z"/><path d="M82 23 L75 27 L73 25 L67 32 L64 30 L59 39 L55 47 L62 45 L65 47 L71 40 L74 42 L78 33 Z"/><path d="M12 41 L19 48 L22 40 L26 53 L31 46 L34 55 L40 50 L43 58 L48 54 L50 59 L52 54 L57 58 L60 50 L66 55 L69 46 L74 53 L78 40 L81 48 L88 41 L82 62 L76 60 L73 74 L67 68 L61 81 L55 72 L50 78 L45 72 L39 81 L33 68 L27 74 L24 60 L18 62 Z"/></svg>
+      <span>Raze</span>
     </a>
     <nav class="nav">
       <a href="#demo">Демо</a>
       <a href="#themes">Темы</a>
-      <a href="#inside">Как устроен</a>
+      <a href="#inside">Chromium</a>
       <a href="#build">Сборка</a>
       <a class="nav-cta" href="/slides/">Презентация</a>
     </nav>
@@ -35,23 +37,25 @@
       <div class="hero-copy">
         <p class="eyebrow reveal" style="--d:0">Курсовой проект · Windows + Android</p>
         <h1 class="reveal" style="--d:1">Браузер,<br>в котором <em>нет</em><br>ничего лишнего.</h1>
-        <p class="lead reveal" style="--d:2">Razed — это вкладки, адресная строка, закладки и шесть тем оформления. Без ленты новостей, без встроенных магазинов, без лишних кнопок. Один код на Flutter собирается в <b>APK</b> и в <b>EXE</b>.</p>
+        <p class="lead reveal" style="--d:2">Raze — это вкладки, редактируемые закладки, свои темы (с импортом из <b>Магазина Chrome</b>) и расширенные настройки в духе Chrome. Работает на движке Chromium.</p>
         <div class="hero-actions reveal" style="--d:3">
-          <a class="btn btn-primary" href="#build">Собрать APK и EXE</a>
+          <a class="btn btn-primary" href="#themes">Создать свою тему</a>
           <a class="btn btn-ghost" href="/slides/">Открыть слайды →</a>
         </div>
         <dl class="facts reveal" style="--d:4">
           <div><dt>2</dt><dd>платформы<br>из одного кода</dd></div>
-          <div><dt>6</dt><dd>тем<br>оформления</dd></div>
-          <div><dt>1851</dt><dd>строка<br>на Dart</dd></div>
+          <div><dt>6+</dt><dd>тем и свой<br>редактор Chrome</dd></div>
+          <div><dt>7</dt><dd>разделов<br>настроек</dd></div>
         </dl>
       </div>
 
       <!-- Интерактивное демо интерфейса -->
       <div class="hero-demo reveal" style="--d:2" id="demo">
-        <div class="device-switch" role="tablist" aria-label="Платформа">
-          <button type="button" role="tab" aria-selected="true" data-device="desktop">Windows</button>
-          <button type="button" role="tab" aria-selected="false" data-device="phone">Android</button>
+        <div class="device-bar">
+          <div class="device-switch" role="tablist" aria-label="Платформа">
+            <button type="button" role="tab" aria-selected="true" data-device="desktop">Windows</button>
+            <button type="button" role="tab" aria-selected="false" data-device="phone">Android</button>
+          </div>
         </div>
 
         <div class="browser" data-browser>
@@ -74,24 +78,30 @@
             <button class="b-icon" type="button" data-star aria-label="В закладки">
               <svg viewBox="0 0 24 24"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z"/></svg>
             </button>
-            <button class="b-icon desk" type="button" data-menu aria-label="Темы">
+            <button class="b-icon desk" type="button" data-menu aria-label="Меню и настройки">
               <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>
             </button>
           </div>
+          <div class="b-bookmarks-bar" data-bookmarks-bar></div>
           <div class="b-progress" data-progress></div>
           <div class="b-viewport" data-viewport></div>
           <div class="b-bottombar">
             <button class="b-icon" type="button" data-back aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
             <button class="b-icon" type="button" data-home aria-label="Домой"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></button>
             <button class="b-icon b-count" type="button" data-new-tab aria-label="Новая вкладка"><span data-count>1</span></button>
-            <button class="b-icon" type="button" data-menu aria-label="Темы"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button>
+            <button class="b-icon" type="button" data-menu aria-label="Меню и настройки"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg></button>
           </div>
           <div class="b-menu" data-menu-panel hidden>
             <p>Тема — <span data-theme-name></span></p>
             <div class="theme-list compact" data-theme-list></div>
+            <div class="b-menu-links">
+              <button type="button" data-open-settings>⚙ Расширенные настройки</button>
+              <button type="button" data-open-extensions>🧩 Расширения и Магазин Chrome</button>
+              <button type="button" data-bm-add-open>★ Добавить закладку</button>
+            </div>
           </div>
         </div>
-        <p class="demo-hint">Это живое демо интерфейса: введите адрес или запрос, откройте вкладки, смените тему. Настоящие сайты открывает приложение.</p>
+        <p class="demo-hint">Добавляйте и удаляйте закладки прямо с плиток или панели, откройте <code>raze://settings</code> для расширенных настроек и импорта тем Chrome.</p>
       </div>
     </section>
 
@@ -99,10 +109,11 @@
     <section class="themes" id="themes">
       <div class="section-head">
         <span class="num">01</span>
-        <h2>Шесть тем.<br>Переключаются за кадр.</h2>
+        <h2>Темы и редактор.<br>Поддержка палитр Chrome.</h2>
       </div>
-      <p class="section-lead">Каждая тема — это семь цветов: фон, две поверхности, текст, приглушённый текст, акцент и цвет на акценте. Весь интерфейс берёт цвета только из темы, поэтому смена мгновенно перекрашивает всё — попробуйте, этот сайт перекрасится вместе с браузером.</p>
+      <p class="section-lead">Шесть встроенных тем можно редактировать, создавать собственные с любыми 7 цветами или импортировать <code>manifest.json</code> из Магазина тем Chrome. Всё сохраняется локально и мгновенно перекрашивает сайт и браузер.</p>
       <div class="theme-list big" data-theme-list></div>
+      <div class="theme-studio" data-theme-studio></div>
     </section>
 
     <!-- ───────── FEATURES ───────── -->
@@ -113,29 +124,29 @@
       </div>
       <ol class="feature-rows">
         <li>
-          <h3>Умная адресная строка</h3>
-          <p>«github.com» открывается как сайт, «как испечь хлеб» уходит в поиск. Поддерживаются кириллические домены вроде <code>президент.рф</code> и локальные адреса.</p>
-          <span class="tag">Google · Яндекс · DuckDuckGo · Bing</span>
+          <h3>Редактируемые закладки</h3>
+          <p>Добавляйте любые сайты через «+ Добавить» или звёздочку, удаляйте крестиком на плитке или на панели закладок, включайте и скрывайте панель в настройках.</p>
+          <span class="tag">localStorage / shared_preferences</span>
         </li>
         <li>
-          <h3>Вкладки под платформу</h3>
-          <p>На Windows — полоса вкладок сверху и закрытие средней кнопкой мыши. На Android — счётчик вкладок внизу и шторка со списком.</p>
-          <span class="tag">адаптивная раскладка от 720 px</span>
+          <h3>Свои темы и Chrome Web Store</h3>
+          <p>Редактируйте встроенные темы, создавайте новые, экспортируйте JSON и импортируйте <code>manifest.json</code> из Магазина тем Chrome с автопересчётом палитры.</p>
+          <span class="tag">theme.colors JSON</span>
         </li>
         <li>
-          <h3>Закладки и история</h3>
-          <p>Звёздочка у адреса сохраняет сайт. Закладки появляются плитками на стартовой странице, история хранит 500 последних визитов с датой.</p>
-          <span class="tag">хранится на устройстве</span>
+          <h3>Расширенные настройки как в Chrome</h3>
+          <p>Внешний вид, свой поисковик (<code>%s</code>), закладки, приватность (Do Not Track, трекеры, сторонние cookie, JavaScript, всплывающие окна), производительность и сброс.</p>
+          <span class="tag">raze://settings</span>
         </li>
         <li>
-          <h3>Горячие клавиши</h3>
+          <h3>Оптимизированная работа</h3>
+          <p>Дебаунс записи истории и настроек, ленивый рендеринг секций (<code>content-visibility: auto</code>), кэширование статики и экономия памяти для неактивных вкладок.</p>
+          <span class="tag">быстрый отклик</span>
+        </li>
+        <li>
+          <h3>Горячие клавиши и жест «Назад»</h3>
           <p><kbd>Ctrl</kbd>+<kbd>T</kbd> новая вкладка, <kbd>Ctrl</kbd>+<kbd>W</kbd> закрыть, <kbd>Ctrl</kbd>+<kbd>L</kbd> к адресу, <kbd>F5</kbd> обновить, <kbd>Alt</kbd>+<kbd>←</kbd> назад.</p>
-          <span class="tag">Windows</span>
-        </li>
-        <li>
-          <h3>Жест «Назад» как в Chrome</h3>
-          <p>Системная кнопка «Назад» на Android листает историю вкладки, с первой страницы возвращает на стартовую, а оттуда — закрывает приложение.</p>
-          <span class="tag">Android</span>
+          <span class="tag">Windows + Android</span>
         </li>
       </ol>
     </section>
@@ -144,40 +155,40 @@
     <section class="inside" id="inside">
       <div class="section-head">
         <span class="num">03</span>
-        <h2>Как устроен</h2>
+        <h2>Chromium и Магазин Chrome</h2>
       </div>
-      <p class="section-lead">Писать свой движок отображения страниц — работа для команды из сотен людей. Razed, как и большинство браузеров, использует готовый движок Chromium, который уже есть в системе, а свой — весь интерфейс и логику вокруг него.</p>
+      <p class="section-lead">Raze использует движок Chromium (Android WebView / Edge WebView2) для отрисовки страниц. Важно честно отметить: нативная установка <code>.crx</code> расширений напрямую из Chrome Web Store невозможна внутри встроенного WebView и требует полноценную Chromium-оболочку (CEF / Electron / Chromium fork).</p>
 
       <div class="arch">
         <div class="arch-layer arch-ui">
-          <b>Интерфейс Razed</b>
-          <span>вкладки · адресная строка · меню · темы · закладки · история</span>
-          <small>Flutter + Dart — общий код для обеих платформ</small>
+          <b>Интерфейс Raze</b>
+          <span>вкладки · панель закладок · редактор тем · raze://settings · история</span>
+          <small>Flutter + Dart — общий код для Windows и Android</small>
         </div>
         <div class="arch-layer arch-bridge">
-          <b>flutter_inappwebview</b>
-          <span>один API для управления страницей: загрузить, назад, вперёд, обновить, прогресс, заголовок</span>
+          <b>flutter_inappwebview + импорт Chrome manifest.json</b>
+          <span>управление Chromium WebView, настройки приватности/JS/cookie и перенос тем Chrome</span>
         </div>
         <div class="arch-split">
           <div class="arch-layer arch-engine">
             <b>Android WebView</b>
             <span>Chromium, встроенный в Android</span>
-            <small>→ razed.apk</small>
+            <small>→ raze.apk</small>
           </div>
           <div class="arch-layer arch-engine">
             <b>Microsoft Edge WebView2</b>
-            <span>Chromium, встроенный в Windows 10/11</span>
-            <small>→ razed.exe</small>
+            <span>Chromium, встроенный в Windows 10/11 (для .crx — CEF / Electron)</span>
+            <small>→ raze.exe</small>
           </div>
         </div>
       </div>
 
       <div class="stack">
-        <div><span>Язык</span><b>Dart 3</b></div>
+        <div><span>Язык</span><b>Dart 3 / JS</b></div>
         <div><span>Фреймворк</span><b>Flutter</b></div>
-        <div><span>Движок страниц</span><b>WebView / WebView2</b></div>
-        <div><span>Хранение данных</span><b>shared_preferences</b></div>
-        <div><span>Тесты</span><b>flutter_test</b></div>
+        <div><span>Движок страниц</span><b>Chromium (WebView / WebView2)</b></div>
+        <div><span>Хранение данных</span><b>shared_preferences / localStorage</b></div>
+        <div><span>Темы</span><b>6 + свой редактор + CWS JSON</b></div>
         <div><span>Сборка в облаке</span><b>GitHub Actions</b></div>
       </div>
     </section>
@@ -188,41 +199,41 @@
         <span class="num">04</span>
         <h2>Собрать APK и EXE</h2>
       </div>
-      <p class="section-lead">Исходный код лежит в папке <code>app</code> этого репозитория. Подробная инструкция с решением частых проблем — в <code>app/README.md</code>.</p>
+      <p class="section-lead">Исходный код Flutter-приложения лежит в папке <code>app</code> этого репозитория. Подробная инструкция — в <code>app/README.md</code>.</p>
 
       <ol class="steps">
         <li>
           <h3>Установить инструменты</h3>
-          <p><a href="https://docs.flutter.dev/get-started/install/windows" target="_blank" rel="noopener">Flutter SDK</a>, Android Studio (для APK) и Visual Studio 2022 с набором «Разработка классических приложений на C++» (для EXE). Затем NuGet и проверка:</p>
+          <p><a href="https://docs.flutter.dev/get-started/install/windows" target="_blank" rel="noopener">Flutter SDK</a>, Android Studio (для APK) и Visual Studio 2022 с C++ (для EXE). Затем NuGet и проверка:</p>
           <div class="code"><pre>winget install Microsoft.NuGet
 flutter doctor</pre><button type="button" class="copy">Копировать</button></div>
         </li>
         <li>
           <h3>Подготовить проект</h3>
-          <p>Скрипт создаст папки платформ, даст приложению доступ в интернет, имя и иконку.</p>
+          <p>Скрипт создаст папки платформ, даст приложению доступ в интернет, имя Raze и иконку.</p>
           <div class="code"><pre>cd app
 dart run tool/setup.dart</pre><button type="button" class="copy">Копировать</button></div>
         </li>
         <li>
           <h3>Собрать</h3>
-          <p>APK появится в <code>build/app/outputs/flutter-apk/</code>, программа для Windows — в <code>build/windows/x64/runner/Release/</code> (копируйте всю папку).</p>
+          <p>APK появится в <code>build/app/outputs/flutter-apk/</code>, программа для Windows — в <code>build/windows/x64/runner/Release/</code>.</p>
           <div class="code"><pre>flutter build apk --release
 flutter build windows --release</pre><button type="button" class="copy">Копировать</button></div>
         </li>
       </ol>
 
       <aside class="ci">
-        <b>Без установки инструментов</b>
-        <p>Если залить репозиторий на GitHub, готовый сценарий <code>.github/workflows/build.yml</code> сам соберёт обе версии — APK и папка с EXE появятся во вкладке Actions → Artifacts.</p>
+        <b>Про полную поддержку расширений Магазина Chrome (.crx)</b>
+        <p>Чтобы устанавливать любые расширения прямо с <code>chromewebstore.google.com</code> на Windows, нужна сборка на базе Electron / CEF / Chromium. В текущем Flutter-приложении и веб-демо доступны прямой переход в Chrome Web Store, импорт тем <code>manifest.json</code> и расширенные настройки приватности.</p>
       </aside>
     </section>
   </main>
 
   <footer class="foot">
-    <span>Razed 1.0 · проект для колледжа · 2026</span>
+    <span>Raze 1.0 · минималистичный браузер · 2026</span>
     <a href="/slides/">Презентация проекта →</a>
   </footer>
 
-  <script src="/assets/demo.js"></script>
+  <script src="/assets/demo.js" defer></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Razed — презентация проекта</title>
+  <title>Raze — презентация проекта</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,8 +18,8 @@
 
       <!-- 1. Титул -->
       <section class="slide s-title">
-        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="28"/><path d="M34 73 V50 A20 20 0 0 1 54 30 H62"/><circle cx="70" cy="73" r="8"/></svg>
-        <h1>Razed</h1>
+        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26"/><path d="M18 23 L25 27 L27 25 L33 32 L36 30 L41 39 L45 47 L38 45 L35 47 L29 40 L26 42 L22 33 Z"/><path d="M82 23 L75 27 L73 25 L67 32 L64 30 L59 39 L55 47 L62 45 L65 47 L71 40 L74 42 L78 33 Z"/><path d="M12 41 L19 48 L22 40 L26 53 L31 46 L34 55 L40 50 L43 58 L48 54 L50 59 L52 54 L57 58 L60 50 L66 55 L69 46 L74 53 L78 40 L81 48 L88 41 L82 62 L76 60 L73 74 L67 68 L61 81 L55 72 L50 78 L45 72 L39 81 L33 68 L27 74 L24 60 L18 62 Z"/></svg>
+        <h1>Raze</h1>
         <p class="sub">Минималистичный кроссплатформенный браузер<br>для Windows и Android</p>
         <div class="byline">
           <span>Автор: <b>Имя Фамилия</b>, группа <b>___</b></span>
@@ -53,8 +53,8 @@
           <li><b>Изучить</b>, как устроены современные браузеры</li>
           <li><b>Выбрать</b> технологию для Windows и Android сразу</li>
           <li><b>Спроектировать</b> интерфейс под мышь и под палец</li>
-          <li><b>Реализовать</b> вкладки, навигацию, закладки, историю и темы</li>
-          <li><b>Проверить</b> автотестами и <b>собрать</b> APK и EXE</li>
+          <li><b>Реализовать</b> вкладки, закладки, историю, свои темы и расширенные настройки</li>
+          <li><b>Оптимизировать</b>, проверить тестами и <b>собрать</b> APK и EXE</li>
         </ol>
       </section>
 
@@ -71,11 +71,11 @@
           <div class="eg-plus">+</div>
           <div class="eg-card accent">
             <b>Оболочка</b>
-            <p>Всё, что видит пользователь: вкладки, адресная строка, закладки, настройки, оформление.</p>
-            <small>это и есть Razed</small>
+            <p>Всё, что видит пользователь: вкладки, адресная строка, закладки, настройки, темы и расширения.</p>
+            <small>это и есть Raze</small>
           </div>
         </div>
-        <p class="footnote">Chrome, Edge, Opera, Яндекс Браузер и Vivaldi используют один и тот же движок Chromium и отличаются именно оболочкой.</p>
+        <p class="footnote">Chrome, Edge, Opera и Vivaldi используют движок Chromium; для нативной установки .crx расширений нужна полноценная оболочка CEF / Electron.</p>
       </section>
 
       <!-- 5. Выбор технологий -->
@@ -88,8 +88,8 @@
             <tr><td>Windows</td><td class="y">да</td><td class="y">да</td><td class="y">да</td></tr>
             <tr><td>Android</td><td class="y">да</td><td class="n">нет</td><td class="y">да</td></tr>
             <tr><td>Один код на обе платформы</td><td class="y">да</td><td class="n">—</td><td class="n">два проекта</td></tr>
-            <tr><td>Движок страниц</td><td>системный</td><td>свой Chromium</td><td>системный</td></tr>
-            <tr><td>Размер программы</td><td class="y">небольшой</td><td class="n">≈ 150 МБ+</td><td class="y">небольшой</td></tr>
+            <tr><td>Движок страниц</td><td>системный Chromium</td><td>свой Chromium</td><td>системный</td></tr>
+            <tr><td>Расширения Chrome (.crx)</td><td class="n">импорт тем JSON</td><td class="y">поддерживаются</td><td class="n">ограничено</td></tr>
           </tbody>
         </table>
       </section>
@@ -99,11 +99,11 @@
         <p class="kicker">Архитектура</p>
         <h2>Один код — два приложения</h2>
         <div class="arch slide-arch">
-          <div class="arch-layer arch-ui"><b>Интерфейс Razed — Dart / Flutter</b><span>вкладки · адресная строка · меню · темы · закладки · история</span></div>
-          <div class="arch-layer arch-bridge"><b>flutter_inappwebview</b><span>единый API: загрузить страницу, назад, вперёд, обновить, прогресс, заголовок</span></div>
+          <div class="arch-layer arch-ui"><b>Интерфейс Raze — Dart / Flutter</b><span>вкладки · закладки · редактор тем · raze://settings · история</span></div>
+          <div class="arch-layer arch-bridge"><b>flutter_inappwebview + Chrome manifest.json</b><span>единый API WebView, настройки приватности и импорт тем Chrome</span></div>
           <div class="arch-split">
-            <div class="arch-layer arch-engine"><b>Android WebView</b><small>→ razed.apk</small></div>
-            <div class="arch-layer arch-engine"><b>Edge WebView2</b><small>→ razed.exe</small></div>
+            <div class="arch-layer arch-engine"><b>Android WebView</b><small>→ raze.apk</small></div>
+            <div class="arch-layer arch-engine"><b>Edge WebView2</b><small>→ raze.exe</small></div>
           </div>
         </div>
       </section>
@@ -111,24 +111,24 @@
       <!-- 7. Возможности -->
       <section class="slide s-features">
         <p class="kicker">Возможности</p>
-        <h2>Что умеет Razed</h2>
+        <h2>Что умеет Raze</h2>
         <div class="feat-grid">
           <div><b>Вкладки</b><span>полоса сверху на ПК, шторка на телефоне</span></div>
-          <div><b>Умная адресная строка</b><span>сайт или поисковый запрос — определяет сама</span></div>
-          <div><b>4 поисковика</b><span>Google, Яндекс, DuckDuckGo, Bing</span></div>
-          <div><b>Закладки</b><span>плитками на стартовой странице</span></div>
-          <div><b>История</b><span>500 последних сайтов с датой и временем</span></div>
-          <div><b>6 тем</b><span>меняются мгновенно, запоминаются</span></div>
+          <div><b>Закладки</b><span>добавление и удаление с плиток и панели</span></div>
+          <div><b>4+ поисковика</b><span>Google, Яндекс, DuckDuckGo, Bing и свой URL</span></div>
+          <div><b>Свои темы</b><span>редактор 7 цветов и импорт из Chrome</span></div>
+          <div><b>Расширенные настройки</b><span>как в Chrome: приватность, JS, cookie, ОЗУ</span></div>
+          <div><b>История</b><span>500 последних сайтов с дебаунсом записи</span></div>
           <div><b>Горячие клавиши</b><span>Ctrl+T, Ctrl+W, Ctrl+L, F5, Alt+←</span></div>
-          <div><b>Кнопка «Назад»</b><span>на Android работает как в Chrome</span></div>
+          <div><b>Оптимизация</b><span>меньше перерисовок и кэширование</span></div>
         </div>
       </section>
 
       <!-- 8. Темы -->
       <section class="slide">
         <p class="kicker">Оформление</p>
-        <h2>Шесть тем — <span data-theme-name></span></h2>
-        <p class="lead-s">Тема — это 7 цветов. Интерфейс берёт цвета только из темы, поэтому смена перекрашивает всё сразу. Нажмите на тему — презентация перекрасится.</p>
+        <h2>Шесть тем и свои — <span data-theme-name></span></h2>
+        <p class="lead-s">Тема — это 7 цветов. Можно редактировать готовые, создавать свои и импортировать <code>manifest.json</code> из Магазина тем Chrome.</p>
         <div class="theme-list big" data-theme-list></div>
       </section>
 
@@ -143,7 +143,7 @@
               <div class="md-bar"><span></span><span></span><b></b><span></span></div>
               <div class="md-body"><div class="mk"></div><div class="ln"></div></div>
             </div>
-            <figcaption><b>Windows</b> — вкладки сверху, кнопки навигации слева от адреса, горячие клавиши</figcaption>
+            <figcaption><b>Windows</b> — вкладки сверху, панель закладок, кнопки навигации слева, горячие клавиши</figcaption>
           </figure>
           <figure>
             <div class="mini-phone">
@@ -202,27 +202,27 @@
           <p class="kicker">Итоги</p>
           <h2>Что получилось</h2>
           <ul class="clean">
-            <li>Рабочий браузер для Windows и Android</li>
-            <li>Один код на Dart для обеих платформ</li>
-            <li>Вкладки, закладки, история, 6 тем</li>
-            <li>Автотесты и автоматическая сборка</li>
+            <li>Лёгкий браузер Raze с новым логотипом</li>
+            <li>Добавление и удаление закладок на лету</li>
+            <li>Редактор тем и импорт из Chrome</li>
+            <li>Расширенные настройки в стиле Chrome</li>
           </ul>
         </div>
         <div>
           <p class="kicker">Развитие</p>
           <h2 class="dim">Что дальше</h2>
           <ul class="clean dim">
-            <li>Блокировка рекламы и трекеров</li>
+            <li>Настольная оболочка CEF / Electron для .crx</li>
             <li>Режим инкогнито</li>
-            <li>Загрузка файлов</li>
-            <li>Синхронизация закладок между устройствами</li>
+            <li>Менеджер загрузок файлов</li>
+            <li>Синхронизация закладок и тем</li>
           </ul>
         </div>
       </section>
 
       <!-- 13. Финал -->
       <section class="slide s-title">
-        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="28"/><path d="M34 73 V50 A20 20 0 0 1 54 30 H62"/><circle cx="70" cy="73" r="8"/></svg>
+        <svg class="mark big" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="26"/><path d="M18 23 L25 27 L27 25 L33 32 L36 30 L41 39 L45 47 L38 45 L35 47 L29 40 L26 42 L22 33 Z"/><path d="M82 23 L75 27 L73 25 L67 32 L64 30 L59 39 L55 47 L62 45 L65 47 L71 40 L74 42 L78 33 Z"/><path d="M12 41 L19 48 L22 40 L26 53 L31 46 L34 55 L40 50 L43 58 L48 54 L50 59 L52 54 L57 58 L60 50 L66 55 L69 46 L74 53 L78 40 L81 48 L88 41 L82 62 L76 60 L73 74 L67 68 L61 81 L55 72 L50 78 L45 72 L39 81 L33 68 L27 74 L24 60 L18 62 Z"/></svg>
         <h1>Спасибо!</h1>
         <p class="sub">Готов ответить на вопросы</p>
       </section>
