@@ -67,7 +67,7 @@ class TabCounterButton extends StatelessWidget {
   }
 }
 
-/// Логотип Raze — маска с острыми глазами и зубчатой ухмылкой (по эскизу пользователя).
+/// Логотип Raze — чёрно-белая маска (чёрный фон, белое лицо).
 class RazedMark extends StatelessWidget {
   const RazedMark({super.key, this.size = 48, required this.palette});
 
@@ -79,7 +79,7 @@ class RazedMark extends StatelessWidget {
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.square(size),
-        painter: _MarkPainter(palette.accent, palette.onAccent),
+        painter: _MarkPainter(const Color(0xFF000000), const Color(0xFFFFFFFF)),
       ),
     );
   }
@@ -94,9 +94,14 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100, size.height / 100);
+    final rect = RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(26));
+    canvas.drawRRect(rect, Paint()..color = bg);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 100, 100), const Radius.circular(26)),
-      Paint()..color = bg,
+      rect,
+      Paint()
+        ..color = const Color(0x38FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
     );
     final fill = Paint()
       ..color = fg

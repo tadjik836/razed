@@ -36,7 +36,7 @@ class SiteEntry {
       );
 }
 
-/// Локальный профиль пользователя. Пароль хранится только в виде SHA-256 хеша с солью.
+/// Профиль пользователя. Пароль хранится только в виде SHA-256 хеша с солью.
 class UserProfile {
   const UserProfile({
     required this.name,
@@ -44,6 +44,9 @@ class UserProfile {
     required this.avatarIndex,
     required this.salt,
     required this.passwordHash,
+    this.isVerified = false,
+    this.authProvider = 'email',
+    this.customAvatarBase64,
   });
 
   final String name;
@@ -51,13 +54,27 @@ class UserProfile {
   final int avatarIndex;
   final String salt;
   final String passwordHash;
+  final bool isVerified;
+  final String authProvider;
+  final String? customAvatarBase64;
 
-  UserProfile copyWith({String? name, int? avatarIndex}) => UserProfile(
+  UserProfile copyWith({
+    String? name,
+    int? avatarIndex,
+    bool? isVerified,
+    String? authProvider,
+    String? customAvatarBase64,
+    bool clearCustomAvatar = false,
+  }) =>
+      UserProfile(
         name: name ?? this.name,
         email: email,
         avatarIndex: avatarIndex ?? this.avatarIndex,
         salt: salt,
         passwordHash: passwordHash,
+        isVerified: isVerified ?? this.isVerified,
+        authProvider: authProvider ?? this.authProvider,
+        customAvatarBase64: clearCustomAvatar ? null : (customAvatarBase64 ?? this.customAvatarBase64),
       );
 
   Map<String, dynamic> toJson() => {
@@ -66,6 +83,9 @@ class UserProfile {
         'avatarIndex': avatarIndex,
         'salt': salt,
         'passwordHash': passwordHash,
+        'isVerified': isVerified,
+        'authProvider': authProvider,
+        'customAvatarBase64': customAvatarBase64,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -74,6 +94,9 @@ class UserProfile {
         avatarIndex: (json['avatarIndex'] as int?) ?? 0,
         salt: (json['salt'] as String?) ?? '',
         passwordHash: (json['passwordHash'] as String?) ?? '',
+        isVerified: (json['isVerified'] as bool?) ?? false,
+        authProvider: (json['authProvider'] as String?) ?? 'email',
+        customAvatarBase64: json['customAvatarBase64'] as String?,
       );
 }
 
@@ -350,7 +373,20 @@ class AppState extends ChangeNotifier {
     super.dispose();
   }
 
-  // ───────── Профиль и аккаунты ─────────
+  // ───────── Профиль, OAuth и проверка почты ─────────
+
+  /// Адрес backend-сервера для OAuth и SMTP-кодов задаётся через:
+  /// --dart-define=AUTH_API_URL=https://...
+  static const String authApiUrl = String.fromEnvironment('AUTH_API_URL');
+
+  static final RegExp _strictEmailRegex = RegExp(
+    r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,24}$",
+  );
+
+  static bool isValidEmail(String email) {
+    final clean = email.trim().toLowerCase();
+    return clean.length <= 254 && _strictEmailRegex.hasMatch(clean);
+  }
 
   static String _generateSalt() {
     final rng = Random.secure();
@@ -363,38 +399,156 @@ class AppState extends ChangeNotifier {
     return sha256.convert(bytes).toString();
   }
 
-  String? registerProfile({
+  static bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  Future<String?> registerProfile({
     required String name,
     required String email,
     required String password,
     required int avatarIndex,
-  }) {
+    String? customAvatarBase64,
+  }) async {
     final cleanName = name.trim();
     final cleanEmail = email.trim().toLowerCase();
     if (cleanName.isEmpty) return 'Введите имя.';
-    if (!cleanEmail.contains('@') || !cleanEmail.contains('.')) {
-      return 'Введите корректный email.';
+    if (!isValidEmail(cleanEmail)) {
+      return 'Введите корректный email (например, name@mail.ru).';
     }
     if (password.length < 6) {
       return 'Пароль должен быть не короче 6 символов.';
     }
-    if (_accounts.any((a) => a.email.toLowerCase() == cleanEmail)) {
+    if (_accounts.any((a) => a.email.toLowerCase() == cleanEmail && a.isVerified)) {
       return 'Аккаунт с таким email уже существует.';
     }
-    final salt = _generateSalt();
-    final hash = _hashPassword(password, salt);
-    _accounts.add(UserProfile(
-      name: cleanName,
-      email: cleanEmail,
-      avatarIndex: avatarIndex,
-      salt: salt,
-      passwordHash: hash,
-    ));
-    _currentEmail = cleanEmail;
-    _writeAccounts();
-    _prefs?.setString('current_profile_email', cleanEmail);
-    notifyListeners();
-    return null;
+
+    if (authApiUrl.isEmpty) {
+      return 'Для отправки 6-значного кода подтверждения задайте --dart-define=AUTH_API_URL=https://... с настроенным SMTP. Вход без подтверждения почты заблокирован.';
+    }
+
+    try {
+      final resp = await http.post(
+        Uri.parse('$authApiUrl/api/auth/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'name': cleanName,
+          'email': cleanEmail,
+          'password': password,
+          'avatarIndex': avatarIndex,
+          'customAvatar': customAvatarBase64 == null ? null : 'data:image/jpeg;base64,$customAvatarBase64',
+        }),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        final salt = _generateSalt();
+        final hash = _hashPassword(password, salt);
+        _accounts.removeWhere((a) => a.email.toLowerCase() == cleanEmail);
+        _accounts.add(UserProfile(
+          name: cleanName,
+          email: cleanEmail,
+          avatarIndex: avatarIndex,
+          salt: salt,
+          passwordHash: hash,
+          isVerified: false,
+          authProvider: 'email',
+          customAvatarBase64: customAvatarBase64,
+        ));
+        _writeAccounts();
+        notifyListeners();
+        return null;
+      }
+      return (data['error'] as String?) ?? 'Не удалось отправить код подтверждения.';
+    } catch (_) {
+      return 'Не удалось связаться с сервером подтверждения почты.';
+    }
+  }
+
+  Future<String?> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanCode = code.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(cleanCode)) {
+      return 'Код подтверждения должен состоять из 6 цифр.';
+    }
+    if (authApiUrl.isEmpty) {
+      return 'Сервер проверки почты (AUTH_API_URL) не настроен.';
+    }
+    try {
+      final resp = await http.post(
+        Uri.parse('$authApiUrl/api/auth/verify-email'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': cleanEmail, 'code': cleanCode}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        final idx = _accounts.indexWhere((a) => a.email.toLowerCase() == cleanEmail);
+        if (idx >= 0) {
+          _accounts[idx] = _accounts[idx].copyWith(isVerified: true);
+        } else {
+          final user = Map<String, dynamic>.from((data['user'] as Map?) ?? {});
+          _accounts.add(UserProfile(
+            name: (user['name'] as String?) ?? cleanEmail.split('@').first,
+            email: cleanEmail,
+            avatarIndex: (user['avatarIndex'] as int?) ?? 0,
+            salt: '',
+            passwordHash: '',
+            isVerified: true,
+            authProvider: 'email',
+          ));
+        }
+        _currentEmail = cleanEmail;
+        _writeAccounts();
+        _prefs?.setString('current_profile_email', cleanEmail);
+        notifyListeners();
+        return null;
+      }
+      return (data['error'] as String?) ?? 'Неверный код подтверждения.';
+    } catch (_) {
+      return 'Ошибка связи с сервером проверки.';
+    }
+  }
+
+  Future<String?> resendVerificationCode(String email) async {
+    final cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) return 'Введите корректный email.';
+    if (authApiUrl.isEmpty) {
+      return 'Сервер отправки кода (AUTH_API_URL) не настроен.';
+    }
+    try {
+      final resp = await http.post(
+        Uri.parse('$authApiUrl/api/auth/resend-code'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': cleanEmail}),
+      );
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      if (resp.statusCode >= 200 && resp.statusCode < 300) return null;
+      return (data['error'] as String?) ?? 'Не удалось отправить код повторно.';
+    } catch (_) {
+      return 'Ошибка связи с сервером.';
+    }
+  }
+
+  Future<Uri?> fetchOAuthUrl(String provider) async {
+    if (authApiUrl.isEmpty) return null;
+    try {
+      final resp = await http.get(
+        Uri.parse('$authApiUrl/api/auth/url?provider=${Uri.encodeQueryComponent(provider)}'),
+      );
+      if (resp.statusCode < 200 || resp.statusCode >= 300) return null;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final url = data['url'] as String?;
+      return url == null ? null : Uri.tryParse(url);
+    } catch (_) {
+      return null;
+    }
   }
 
   String? loginProfile({
@@ -402,11 +556,17 @@ class AppState extends ChangeNotifier {
     required String password,
   }) {
     final cleanEmail = email.trim().toLowerCase();
+    if (!isValidEmail(cleanEmail)) {
+      return 'Введите корректный email.';
+    }
     final idx = _accounts.indexWhere((a) => a.email.toLowerCase() == cleanEmail);
     if (idx < 0) return 'Аккаунт с таким email не найден.';
     final acc = _accounts[idx];
-    if (_hashPassword(password, acc.salt) != acc.passwordHash) {
+    if (!_constantTimeEquals(_hashPassword(password, acc.salt), acc.passwordHash)) {
       return 'Неверный пароль.';
+    }
+    if (!acc.isVerified) {
+      return 'Email не подтверждён. Введите 6-значный код подтверждения.';
     }
     _currentEmail = acc.email;
     _prefs?.setString('current_profile_email', acc.email);
@@ -414,7 +574,12 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  void updateProfile({String? name, int? avatarIndex}) {
+  void updateProfile({
+    String? name,
+    int? avatarIndex,
+    String? customAvatarBase64,
+    bool clearCustomAvatar = false,
+  }) {
     final currentProfile = profile;
     if (currentProfile == null) return;
     final idx = _accounts.indexWhere((a) => a.email == currentProfile.email);
@@ -423,6 +588,8 @@ class AppState extends ChangeNotifier {
     _accounts[idx] = currentProfile.copyWith(
       name: (updatedName != null && updatedName.isNotEmpty) ? updatedName : null,
       avatarIndex: avatarIndex,
+      customAvatarBase64: customAvatarBase64,
+      clearCustomAvatar: clearCustomAvatar,
     );
     _writeAccounts();
     notifyListeners();

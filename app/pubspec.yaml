@@ -21,6 +21,12 @@ dependencies:
   path_provider: ^2.1.5
   # Открытие скачанных файлов системным приложением
   open_filex: ^4.5.0
+  # Безрамочное окно с кнопками управления в строке вкладок (Windows)
+  window_manager: ^0.4.3
+  # Выбор собственной аватарки с устройства (Windows и Android)
+  file_picker: ^8.1.7
+  # Открытие OAuth-авторизации Google / Mail.ru во внешнем браузере
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
@@ -36,7 +42,7 @@ flutter_launcher_icons:
   image_path: "assets/icon.png"
   android: true
   ios: false
-  adaptive_icon_background: "#F0653F"
+  adaptive_icon_background: "#000000"
   adaptive_icon_foreground: "assets/icon_foreground.png"
   windows:
     generate: true

@@ -1,9 +1,13 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
 import 'common.dart';
 
-/// Полоса вкладок для широкого окна (Windows).
+/// Полоса вкладок для широкого окна (Windows) с кнопками управления безрамочным окном.
 class TabStrip extends StatelessWidget {
   const TabStrip({super.key});
 
@@ -11,32 +15,185 @@ class TabStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final p = app.palette;
+    final isWindows = !kIsWeb && Platform.isWindows;
+
+    final tabsSection = Row(
+      children: [
+        Flexible(
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            shrinkWrap: true,
+            itemCount: app.tabs.length,
+            itemBuilder: (context, i) => _TabChip(
+              tab: app.tabs[i],
+              selected: i == app.current,
+              onTap: () => app.selectTab(i),
+              onClose: () => app.closeTab(i),
+            ),
+          ),
+        ),
+        ToolButton(
+          icon: Icons.add_rounded,
+          tooltip: 'Новая вкладка (Ctrl+T)',
+          onPressed: () => app.newTab(),
+        ),
+      ],
+    );
+
+    final content = isWindows
+        ? Stack(
+            children: [
+              const Positioned.fill(
+                child: DragToMoveArea(child: SizedBox.expand()),
+              ),
+              Row(
+                children: [
+                  Expanded(child: tabsSection),
+                  const _WindowControls(),
+                ],
+              ),
+            ],
+          )
+        : tabsSection;
 
     return Container(
       height: 44,
       color: p.background,
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-      child: Row(
-        children: [
-          Flexible(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              shrinkWrap: true,
-              itemCount: app.tabs.length,
-              itemBuilder: (context, i) => _TabChip(
-                tab: app.tabs[i],
-                selected: i == app.current,
-                onTap: () => app.selectTab(i),
-                onClose: () => app.closeTab(i),
-              ),
+      padding: EdgeInsets.fromLTRB(8, 6, isWindows ? 0 : 8, 0),
+      child: content,
+    );
+  }
+}
+
+class _WindowControls extends StatefulWidget {
+  const _WindowControls();
+
+  @override
+  State<_WindowControls> createState() => _WindowControlsState();
+}
+
+class _WindowControlsState extends State<_WindowControls> with WindowListener {
+  bool _maximized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    _syncMaximized();
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  Future<void> _syncMaximized() async {
+    final max = await windowManager.isMaximized();
+    if (mounted) setState(() => _maximized = max);
+  }
+
+  @override
+  void onWindowMaximize() {
+    if (mounted) setState(() => _maximized = true);
+  }
+
+  @override
+  void onWindowUnmaximize() {
+    if (mounted) setState(() => _maximized = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppScope.of(context).palette;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _WinBtn(
+          tooltip: 'Свернуть',
+          icon: Icons.remove_rounded,
+          color: p.muted,
+          hoverBg: p.surfaceHigh,
+          hoverFg: p.text,
+          onTap: () => windowManager.minimize(),
+        ),
+        _WinBtn(
+          tooltip: _maximized ? 'Восстановить' : 'Развернуть',
+          icon: _maximized ? Icons.filter_none_rounded : Icons.crop_square_rounded,
+          iconSize: _maximized ? 13 : 15,
+          color: p.muted,
+          hoverBg: p.surfaceHigh,
+          hoverFg: p.text,
+          onTap: () async {
+            if (_maximized) {
+              await windowManager.unmaximize();
+            } else {
+              await windowManager.maximize();
+            }
+          },
+        ),
+        _WinBtn(
+          tooltip: 'Закрыть',
+          icon: Icons.close_rounded,
+          color: p.muted,
+          hoverBg: const Color(0xFFE5484D),
+          hoverFg: const Color(0xFFFFFFFF),
+          onTap: () => windowManager.close(),
+        ),
+      ],
+    );
+  }
+}
+
+class _WinBtn extends StatefulWidget {
+  const _WinBtn({
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.hoverBg,
+    required this.hoverFg,
+    required this.onTap,
+    this.iconSize = 17,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final Color hoverBg;
+  final Color hoverFg;
+  final VoidCallback onTap;
+  final double iconSize;
+
+  @override
+  State<_WinBtn> createState() => _WinBtnState();
+}
+
+class _WinBtnState extends State<_WinBtn> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: widget.tooltip,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 44,
+            alignment: Alignment.center,
+            color: _hover ? widget.hoverBg : Colors.transparent,
+            child: Icon(
+              widget.icon,
+              size: widget.iconSize,
+              color: _hover ? widget.hoverFg : widget.color,
             ),
           ),
-          ToolButton(
-            icon: Icons.add_rounded,
-            tooltip: 'Новая вкладка (Ctrl+T)',
-            onPressed: () => app.newTab(),
-          ),
-        ],
+        ),
       ),
     );
   }

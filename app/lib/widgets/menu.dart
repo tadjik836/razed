@@ -23,7 +23,7 @@ void _push(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 }
 
-/// Выдвижная боковая панель слева в стиле Chrome (темы, закладки, история, загрузки, настройки).
+/// Выдвижная боковая панель справа (темы, закладки, история, загрузки, настройки).
 Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
   return showGeneralDialog<void>(
     context: context,
@@ -33,7 +33,7 @@ Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
     transitionDuration: const Duration(milliseconds: 240),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return Align(
-        alignment: Alignment.centerLeft,
+        alignment: Alignment.centerRight,
         child: _SidePanel(
           hostContext: context,
           initialTab: initialTab,
@@ -43,7 +43,7 @@ Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
     transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return SlideTransition(
-        position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(curved),
+        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
         child: child,
       );
     },
@@ -86,7 +86,7 @@ class _SidePanelState extends State<_SidePanel> {
     return Material(
       color: p.surface,
       elevation: 16,
-      borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
+      borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: width,
@@ -118,7 +118,11 @@ class _SidePanelState extends State<_SidePanel> {
                         borderRadius: BorderRadius.circular(99),
                         child: Padding(
                           padding: const EdgeInsets.all(4),
-                          child: ProfileAvatar(index: user.avatarIndex, size: 26),
+                          child: ProfileAvatar(
+                            index: user.avatarIndex,
+                            customAvatarBase64: user.customAvatarBase64,
+                            size: 26,
+                          ),
                         ),
                       ),
                     IconButton(
@@ -619,7 +623,7 @@ class _QuickSettingsSection extends StatelessWidget {
         ListTile(
           leading: RazedMark(size: 32, palette: p),
           title: Text('Raze 1.0', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-          subtitle: Text('Flutter + Chromium WebView', style: TextStyle(color: p.muted, fontSize: 12)),
+          subtitle: Text('Flutter + системный WebView', style: TextStyle(color: p.muted, fontSize: 12)),
         ),
       ],
     );
@@ -1177,7 +1181,7 @@ class SettingsPage extends StatelessWidget {
             leading: RazedMark(size: 36, palette: p),
             title: Text('Raze 1.0', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
             subtitle: Text(
-              'Минималистичный браузер для Windows и Android.\nFlutter + системный движок Chromium WebView.',
+              'Минималистичный браузер для Windows и Android.\nFlutter + системный веб-движок.',
               style: TextStyle(color: p.muted),
             ),
             isThreeLine: true,

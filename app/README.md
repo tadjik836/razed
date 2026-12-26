@@ -5,8 +5,8 @@
 
 | Платформа | Чем отображаются сайты |
 |-----------|------------------------|
-| Android   | Системный Android WebView (Chromium) |
-| Windows   | Microsoft Edge WebView2 (Chromium) |
+| Android   | Системный Android WebView |
+| Windows   | Microsoft Edge WebView2 |
 
 ## Что умеет
 
