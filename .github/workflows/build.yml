@@ -24,7 +24,7 @@ jobs:
           channel: stable
           cache: true
       - run: dart run tool/setup.dart
-      - run: sed -i 's/compileSdk.*/compileSdk = 35/' android/app/build.gradle*
+      - run: sed -i 's/compileSdk.*/compileSdk = 36/' android/app/build.gradle*
       - run: echo "android.r8.proguardAndroidTxt.disallowed=false" >> android/gradle.properties
       - run: flutter test
       - run: flutter build apk --release
