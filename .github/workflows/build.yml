@@ -21,9 +21,15 @@ jobs:
           channel: stable
           cache: true
       - run: dart run tool/setup.dart
+      - run: sed -i 's/compileSdk.*/compileSdk = 36/' android/app/build.gradle*
       - run: |
-          find "$FLUTTER_ROOT/packages/flutter_tools/gradle" -type f -exec sed -i -E 's/(compileSdkVersion|compileSdk)[[:space:]]*=[[:space:]]*[0-9]+/\1 = 36/g' {} +
-          sed -i 's/compileSdk.*/compileSdk = 36/' android/app/build.gradle*
+          cat << 'EOF' >> android/build.gradle.kts
+          gradle.projectsEvaluated {
+              subprojects {
+                  extensions.findByType<com.android.build.gradle.BaseExtension>()?.compileSdkVersion(36)
+              }
+          }
+          EOF
       - run: echo "android.r8.proguardAndroidTxt.disallowed=false" >> android/gradle.properties
       - run: flutter test
       - run: flutter build apk --release
