@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
@@ -23,7 +24,7 @@ void _push(BuildContext context, Widget page) {
   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 }
 
-/// Выдвижная боковая панель справа (темы, закладки, история, загрузки, настройки).
+/// Выдвижная боковая панель слева в стиле Chrome (темы, закладки, история, загрузки, настройки).
 Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
   return showGeneralDialog<void>(
     context: context,
@@ -33,7 +34,7 @@ Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
     transitionDuration: const Duration(milliseconds: 240),
     pageBuilder: (dialogContext, animation, secondaryAnimation) {
       return Align(
-        alignment: Alignment.centerRight,
+        alignment: Alignment.centerLeft,
         child: _SidePanel(
           hostContext: context,
           initialTab: initialTab,
@@ -43,7 +44,7 @@ Future<void> showBrowserMenu(BuildContext context, {int initialTab = 0}) {
     transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
       final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
       return SlideTransition(
-        position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero).animate(curved),
+        position: Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero).animate(curved),
         child: child,
       );
     },
@@ -62,6 +63,26 @@ class _SidePanel extends StatefulWidget {
 
 class _SidePanelState extends State<_SidePanel> {
   late int _tab = widget.initialTab.clamp(0, 4);
+  final ScrollController _tabsScrollCtrl = ScrollController();
+
+  @override
+  void dispose() {
+    _tabsScrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _onTabsPointerSignal(PointerSignalEvent event) {
+    if (event is PointerScrollEvent && _tabsScrollCtrl.hasClients) {
+      final delta = event.scrollDelta.dy != 0
+          ? event.scrollDelta.dy
+          : event.scrollDelta.dx;
+      final target = (_tabsScrollCtrl.offset + delta)
+          .clamp(0.0, _tabsScrollCtrl.position.maxScrollExtent);
+      if (target != _tabsScrollCtrl.offset) {
+        _tabsScrollCtrl.jumpTo(target);
+      }
+    }
+  }
 
   static const _tabs = <(IconData, String)>[
     (Icons.palette_outlined, 'Темы'),
@@ -86,7 +107,7 @@ class _SidePanelState extends State<_SidePanel> {
     return Material(
       color: p.surface,
       elevation: 16,
-      borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
+      borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: SizedBox(
         width: width,
@@ -118,11 +139,7 @@ class _SidePanelState extends State<_SidePanel> {
                         borderRadius: BorderRadius.circular(99),
                         child: Padding(
                           padding: const EdgeInsets.all(4),
-                          child: ProfileAvatar(
-                            index: user.avatarIndex,
-                            customAvatarBase64: user.customAvatarBase64,
-                            size: 26,
-                          ),
+                          child: ProfileAvatar(index: user.avatarIndex, size: 26),
                         ),
                       ),
                     IconButton(
@@ -135,39 +152,62 @@ class _SidePanelState extends State<_SidePanel> {
               ),
               // Вкладки переключения разделов панели
               SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: _tabs.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 6),
-                  itemBuilder: (context, i) {
-                    final (icon, label) = _tabs[i];
-                    final selected = i == _tab;
-                    final badge = i == 3 && app.activeDownloadsCount > 0
-                        ? ' (${app.activeDownloadsCount})'
-                        : '';
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      selected: selected,
-                      label: Text('$label$badge'),
-                      avatar: Icon(
-                        icon,
-                        size: 16,
-                        color: selected ? p.onAccent : p.muted,
-                      ),
-                      selectedColor: p.accent,
-                      backgroundColor: p.surfaceHigh,
-                      labelStyle: TextStyle(
-                        color: selected ? p.onAccent : p.text,
-                        fontSize: 12.5,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                      side: BorderSide.none,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      onSelected: (_) => setState(() => _tab = i),
-                    );
-                  },
+                height: 40,
+                child: Listener(
+                  onPointerSignal: _onTabsPointerSignal,
+                  child: Scrollbar(
+                    controller: _tabsScrollCtrl,
+                    thumbVisibility: true,
+                    interactive: true,
+                    thickness: 3,
+                    radius: const Radius.circular(99),
+                    child: ListView.separated(
+                      controller: _tabsScrollCtrl,
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 7),
+                      itemCount: _tabs.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 4),
+                      itemBuilder: (context, i) {
+                        final (icon, label) = _tabs[i];
+                        final selected = i == _tab;
+                        final badge = i == 3 && app.activeDownloadsCount > 0
+                            ? ' (${app.activeDownloadsCount})'
+                            : '';
+                        return Material(
+                          color: selected ? p.accent : p.surfaceHigh,
+                          borderRadius: BorderRadius.circular(9),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(9),
+                            onTap: () => setState(() => _tab = i),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    icon,
+                                    size: 13.5,
+                                    color: selected ? p.onAccent : p.muted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '$label$badge',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: selected ? p.onAccent : p.text,
+                                      fontSize: 11.5,
+                                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
               Divider(height: 16, color: p.muted.withValues(alpha: 0.16)),
@@ -623,7 +663,7 @@ class _QuickSettingsSection extends StatelessWidget {
         ListTile(
           leading: RazedMark(size: 32, palette: p),
           title: Text('Raze 1.0', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-          subtitle: Text('Flutter + системный WebView', style: TextStyle(color: p.muted, fontSize: 12)),
+          subtitle: Text('Flutter + Chromium WebView', style: TextStyle(color: p.muted, fontSize: 12)),
         ),
       ],
     );
@@ -1181,7 +1221,7 @@ class SettingsPage extends StatelessWidget {
             leading: RazedMark(size: 36, palette: p),
             title: Text('Raze 1.0', style: TextStyle(color: p.text, fontWeight: FontWeight.w600)),
             subtitle: Text(
-              'Минималистичный браузер для Windows и Android.\nFlutter + системный веб-движок.',
+              'Минималистичный браузер для Windows и Android.\nFlutter + системный движок Chromium WebView.',
               style: TextStyle(color: p.muted),
             ),
             isThreeLine: true,

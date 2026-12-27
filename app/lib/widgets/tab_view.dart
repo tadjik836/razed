@@ -170,7 +170,7 @@ Future<void> showAddBookmarkDialog(BuildContext context) async {
   urlCtrl.dispose();
 }
 
-/// Стартовая страница: логотип Raze, строка поиска и редактируемые закладки.
+/// Стартовая страница: надпись Raze, строка поиска и редактируемые закладки.
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
 
@@ -202,8 +202,6 @@ class _HomeViewState extends State<HomeView> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                RazedMark(size: 64, palette: p),
-                const SizedBox(height: 16),
                 Text(
                   'Raze',
                   style: TextStyle(

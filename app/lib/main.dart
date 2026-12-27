@@ -1,33 +1,26 @@
-import 'dart:io';
+import 'dart:ui';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:window_manager/window_manager.dart';
 
 import 'app_state.dart';
 import 'browser_screen.dart';
 import 'themes.dart';
 
+class _RazeScrollBehavior extends MaterialScrollBehavior {
+  const _RazeScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.unknown,
+      };
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // На Windows убираем стандартную системную рамку/полосу заголовка,
-  // чтобы вкладки и кнопки управления окном находились в одной верхней строке.
-  if (!kIsWeb && Platform.isWindows) {
-    await windowManager.ensureInitialized();
-    const options = WindowOptions(
-      title: 'Raze',
-      minimumSize: Size(480, 600),
-      center: true,
-      titleBarStyle: TitleBarStyle.hidden,
-      windowButtonVisibility: false,
-    );
-    await windowManager.waitUntilReadyToShow(options, () async {
-      await windowManager.show();
-      await windowManager.focus();
-    });
-  }
-
   final state = AppState();
   await state.load();
   runApp(RazedApp(state: state));
@@ -47,6 +40,7 @@ class RazedApp extends StatelessWidget {
         builder: (context, _) => MaterialApp(
           title: 'Raze',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const _RazeScrollBehavior(),
           theme: buildTheme(state.palette),
           home: const BrowserScreen(),
         ),

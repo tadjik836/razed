@@ -9,8 +9,8 @@ import 'widgets/profile.dart';
 import 'widgets/tab_strip.dart';
 import 'widgets/tab_view.dart';
 
-/// Главный экран Raze. На широком окне (Windows) — вкладки и управление окном сверху,
-/// аватар профиля и кнопка меню (≡) справа, выезжающая панель справа.
+/// Главный экран Raze. На широком окне (Windows) — вкладки сверху,
+/// боковая панель слева по кнопке меню, кнопка профиля рядом с адресом.
 class BrowserScreen extends StatelessWidget {
   const BrowserScreen({super.key});
 
@@ -104,6 +104,11 @@ class _Toolbar extends StatelessWidget {
         children: [
           if (wide) ...[
             ToolButton(
+              icon: Icons.menu_rounded,
+              tooltip: 'Боковая панель (темы, закладки, настройки)',
+              onPressed: () => showBrowserMenu(context),
+            ),
+            ToolButton(
               icon: Icons.arrow_back_rounded,
               tooltip: 'Назад (Alt+←)',
               onPressed: tab.isHome ? null : () => app.goBack(),
@@ -147,13 +152,7 @@ class _Toolbar extends StatelessWidget {
               color: p.accent,
               onPressed: () => showBrowserMenu(context, initialTab: 3),
             ),
-          const ProfileButton(showName: false),
-          if (wide)
-            ToolButton(
-              icon: Icons.menu_rounded,
-              tooltip: 'Меню (темы, закладки, история, загрузки)',
-              onPressed: () => showBrowserMenu(context),
-            ),
+          ProfileButton(showName: wide),
         ],
       ),
     );
@@ -206,6 +205,11 @@ class _BottomBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               ToolButton(
+                icon: Icons.menu_rounded,
+                tooltip: 'Боковая панель',
+                onPressed: () => showBrowserMenu(context),
+              ),
+              ToolButton(
                 icon: Icons.arrow_back_rounded,
                 tooltip: 'Назад',
                 onPressed: tab.isHome ? null : () => app.goBack(),
@@ -221,11 +225,6 @@ class _BottomBar extends StatelessWidget {
                 onPressed: tab.isHome ? null : app.goHome,
               ),
               TabCounterButton(count: app.tabs.length, onPressed: () => showTabsSheet(context)),
-              ToolButton(
-                icon: Icons.menu_rounded,
-                tooltip: 'Меню и панель',
-                onPressed: () => showBrowserMenu(context),
-              ),
             ],
           ),
         ),
